@@ -475,7 +475,8 @@ class Attribution {
 				array_filter(
 					$out,
 					static function ( string $prefix ): bool {
-						return strlen( $prefix ) >= 3;
+						// Initials can spell a weak word: WooPayments gives wp_, which many WordPress options start with.
+						return strlen( $prefix ) >= 3 && ! in_array( substr( $prefix, 0, -1 ), self::WEAK_WORDS, true );
 					}
 				)
 			)
