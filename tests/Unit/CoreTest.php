@@ -32,6 +32,11 @@ final class CoreTest extends LeftoversTestCase {
 			array( 'option', 'theme_mods_twentytwentyfive' ),
 			array( 'option', '_site_transient_update_core' ),
 			array( 'option', '_site_transient_feed_abc' ),
+			// Added in WordPress 7.2.
+			array( 'option', 'wp_random_base' ),
+			array( 'option', 'deferred_translation_updates' ),
+			array( 'sitemeta', 'deferred_translation_updates' ),
+			array( 'postmeta', '_wp_attachment_edit_root_id' ),
 			array( 'option', 'axle_leftovers_scan' ),
 			array( 'option', '_transient_axle_leftovers_flash_1' ),
 			array( 'cron', 'wp_version_check' ),
