@@ -33,21 +33,20 @@ Deleting a plugin runs its uninstall.php, if it has one. Many plugins have none,
 
 ## Features
 
-- **Twelve item types**: tables, options and transients, cron events, post, user, term and comment meta keys, uploads folders, roles, capabilities on roles, theme templates, global styles and custom CSS, and the posts and terms of post types and taxonomies nothing registers any more
-- **Themes too**: a deleted theme's Customizer settings, its options, transients, cron events and meta, and on block themes the templates, template parts, global styles and custom CSS you saved, listed under the theme's name with the same evidence, the same trash and the same restore. Widgets a theme switch left inactive are reported, never moved
-- **Posts and terms of removed post types**: the 4,000 `event` posts a deleted events plugin left in `wp_posts`, with their meta, comments, revisions and term links, and the terms of taxonomies nothing registers. Owners come from the same evidence as everything else. A type is only listed once no code has registered it for 7 days, on front end and wp-admin requests alike, and the screen shows counts per status and example titles so you can tell what it is
-- **Evidence, not guesses**: Certain (seen being created, around activation or at runtime), Likely (named in the plugin's code or the bundled dataset), Guess (name prefix), Unknown. Each item shows why
-- **Nothing in use is listed**: data of installed plugins (active or not), installed themes (even a broken one), must-use plugins and core never shows up
-- **Reference check**: a name that active code still uses blocks the trash and names the file
-- **Trash with undo**: SQL or JSON export first, then tables renamed, rows and folders moved. Restore a batch or one item exactly, with autoload values, cron schedules and, for posts and terms, the same IDs
-- **Typed confirmation** for Guess and Unknown items, and always for posts and terms, on the screen, the CLI, REST and the abilities
-- **Checked per item**: network items need the network capability, theme content needs `edit_theme_options` or `edit_css`, posts need `delete_others_posts`, terms need `manage_categories`, roles and user meta need the Users capabilities, on the screen, in REST, in abilities and in WP-CLI when a user is set
-- **Cost**: rows, size and autoloaded bytes per item and per plugin, so you see what a deleted plugin still adds to every page load
-- **Plugins screen notice** after a delete: "Leftover Maker left 1 table, 5 options and 2 cron events. Review."
-- **Plugins and Themes screen notice** after a delete: "Leftover Maker left 1 table, 5 options and 2 cron events. Review." and "Old Theme left 1 option and 14 template changes. Review."
-- **WP-CLI**, REST, abilities for agents, Site Health, privacy export and erase, multisite, Axle Read-Only Mode aware
-- **Attribute more Unknown items, opt-in**: Look it up searches the code of every WordPress.org plugin for an item's name (through veloria.dev), and Download the full list adds about 10,000 plugins from GitHub. Both are off by default and documented as external services
-- **A reinstalled plugin gets its data back**: install a deleted plugin again and Leftovers stops the activation at a preview of what the trash holds, restores it before the plugin creates empty tables, and shows both sides when the plugin already wrote its own. You choose per item, nothing the plugin wrote is replaced without that choice, and every restore has Undo
+- Twelve item types: tables, options and transients, cron events, post, user, term and comment meta keys, uploads folders, roles, capabilities on roles, theme templates, global styles and custom CSS, and the posts and terms of post types and taxonomies nothing registers any more
+- Themes too: a deleted theme's Customizer settings, its options, transients, cron events and meta, and on block themes the templates, template parts, global styles and custom CSS you saved, listed under the theme's name with the same evidence, the same trash and the same restore. Widgets a theme switch left inactive are reported, never moved
+- Posts and terms of removed post types: the 4,000 `event` posts a deleted events plugin left in `wp_posts`, with their meta, comments, revisions and term links, and the terms of taxonomies nothing registers. Owners come from the same evidence as everything else. A type is only listed once no code has registered it for 7 days, on front end and wp-admin requests alike, and the screen shows counts per status and example titles so you can tell what it is
+- Evidence, not guesses: Certain (seen being created, around activation or at runtime), Likely (named in the plugin's code or the bundled dataset), Guess (name prefix), Unknown. Each item shows why
+- Nothing in use is listed: data of installed plugins (active or not), installed themes (even a broken one), must-use plugins and core never shows up
+- Reference check: a name that active code still uses blocks the trash and names the file
+- Trash with undo: SQL or JSON export first, then tables renamed, rows and folders moved. Restore a batch or one item exactly, with autoload values, cron schedules and, for posts and terms, the same IDs
+- Typed confirmation for Guess and Unknown items, and always for posts and terms, on the screen, the CLI, REST and the abilities
+- Checked per item: network items need the network capability, theme content needs `edit_theme_options` or `edit_css`, posts need `delete_others_posts`, terms need `manage_categories`, roles and user meta need the Users capabilities, on the screen, in REST, in abilities and in WP-CLI when a user is set
+- Cost: rows, size and autoloaded bytes per item and per plugin, so you see what a deleted plugin still adds to every page load
+- Plugins and Themes screen notice after a delete: "Leftover Maker left 1 table, 5 options and 2 cron events. Review." and "Old Theme left 1 option and 14 template changes. Review."
+- WP-CLI, REST, abilities for agents, Site Health, privacy export and erase, multisite, Axle Read-Only Mode aware
+- Attribute more Unknown items, opt-in: Look it up searches the code of every WordPress.org plugin for an item's name (through veloria.dev), and Download the full list adds about 10,000 plugins from GitHub. Both are off by default and documented as external services
+- A reinstalled plugin gets its data back: install a deleted plugin again and Leftovers stops the activation at a preview of what the trash holds, restores it before the plugin creates empty tables, and shows both sides when the plugin already wrote its own. You choose per item, nothing the plugin wrote is replaced without that choice, and every restore has Undo
 
 ## Install
 

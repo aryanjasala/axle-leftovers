@@ -301,7 +301,7 @@ final class Page implements Service {
 	}
 
 	/**
-	 * Renders a screen.
+	 * Renders the Leftovers screen, for one site or the network.
 	 *
 	 * @param bool $network Network-wide items.
 	 */

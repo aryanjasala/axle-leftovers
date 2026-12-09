@@ -79,7 +79,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Axle Leftovers category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -96,7 +96,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the 16 abilities, from list-leftovers to delete-dataset.
 	 */
 	public function register_abilities(): void {
 		$permission = static function (): bool {
@@ -637,7 +637,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * The settings.
+	 * Runs the get-settings ability: the plugin's settings.
 	 *
 	 * @return array
 	 */
@@ -703,7 +703,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Lists leftovers.
+	 * Runs the list-leftovers ability, with its filters.
 	 *
 	 * @param array|null $input plugin, theme, kind, type, confidence.
 	 * @return array
@@ -753,7 +753,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * The trash.
+	 * Runs the list-trash ability: the items in the trash now.
 	 *
 	 * @return array
 	 */
@@ -762,7 +762,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Trashes items.
+	 * Runs the trash-items ability.
 	 *
 	 * @param array $input items, confirm_names.
 	 * @return array|WP_Error
