@@ -4,7 +4,7 @@ Tags: cleanup, database, orphan tables, uninstall, options
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,6 +167,9 @@ Filters: `axle_leftovers_dataset_url` changes the address (the checksum file mus
 The bundled list in `data/signatures.json` is built at release time from public WordPress.org plugin zips by `bin/build-signatures.php`, and needs no call.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
 
 = 1.0.1 =
 * Fix: support WordPress 7.2
