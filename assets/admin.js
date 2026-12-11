@@ -34,7 +34,12 @@
 		}
 	}
 
-	/** Announces a result to screen readers, when wp.a11y is loaded. */
+	/**
+	 * Announces a result to screen readers, when wp.a11y is loaded.
+	 *
+	 * @param {string} message    What to say.
+	 * @param {string} politeness polite (the default) or assertive.
+	 */
 	function speak( message, politeness ) {
 		if ( message && window.wp && window.wp.a11y && 'function' === typeof window.wp.a11y.speak ) {
 			window.wp.a11y.speak( message, politeness || 'polite' );
@@ -96,7 +101,12 @@
 			current = null;
 		}
 
-		/** Shows the panel under `anchor`. options: opener, title, message, items, okLabel, danger, onConfirm. */
+		/**
+		 * Shows the panel under `anchor`.
+		 *
+		 * @param {HTMLElement} anchor  The panel goes right after this element.
+		 * @param {Object}      options opener, title, message, items, okLabel, danger, onConfirm.
+		 */
 		function open( anchor, options ) {
 			current = options;
 			anchor.insertAdjacentElement( 'afterend', panel );
@@ -155,7 +165,11 @@
 		return { open, close };
 	}
 
-	/** The trash confirmation: lists the items, asks for typed names, says it can be undone. */
+	/**
+	 * The trash confirmation: lists the items, asks for typed names, says it can be undone.
+	 *
+	 * @param {Object|null} panel The confirm panel from confirmPanel(), or null when the screen has none.
+	 */
 	function trashConfirmation( panel ) {
 		document.querySelectorAll( '.alo-trash-form' ).forEach( ( form ) => {
 			form.addEventListener( 'submit', ( event ) => {
@@ -187,14 +201,22 @@
 						holder.textContent = '';
 						names.forEach( ( name ) => holder.appendChild( element( 'input', { type: 'hidden', name: 'confirm_names[]', value: name } ) ) );
 						form.dataset.aloConfirmed = '1';
-						form.requestSubmit ? form.requestSubmit() : form.submit();
+						if ( form.requestSubmit ) {
+							form.requestSubmit();
+						} else {
+							form.submit();
+						}
 					},
 				} );
 			} );
 		} );
 	}
 
-	/** Buttons that delete for good ask first, in place. */
+	/**
+	 * Buttons that delete for good ask first, in place.
+	 *
+	 * @param {Object|null} panel The confirm panel from confirmPanel(), or null when the screen has none.
+	 */
 	function confirmButtons( panel ) {
 		document.querySelectorAll( '[data-alo-confirm]' ).forEach( ( button ) => {
 			button.addEventListener( 'click', ( event ) => {
@@ -211,7 +233,11 @@
 					danger: true,
 					onConfirm() {
 						button.dataset.aloConfirmed = '1';
-						form.requestSubmit ? form.requestSubmit( button ) : form.submit();
+						if ( form.requestSubmit ) {
+							form.requestSubmit( button );
+						} else {
+							form.submit();
+						}
 					},
 				} );
 			} );
@@ -259,7 +285,7 @@
 			let payload = {};
 			try {
 				payload = JSON.parse( notice.getAttribute( 'data-alo-payload' ) || '{}' );
-			} catch ( e ) {
+			} catch {
 				payload = {};
 			}
 			doAction( `axleLeftovers.${ notice.getAttribute( 'data-alo-event' ) }`, payload );
