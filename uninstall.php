@@ -35,6 +35,7 @@ function axle_leftovers_uninstall_site(): void {
 
 	wp_clear_scheduled_hook( 'axle_leftovers_daily' );
 	wp_clear_scheduled_hook( 'axle_leftovers_scan_step' );
+	wp_clear_scheduled_hook( 'axle_leftovers_plan_step' );
 	delete_option( 'axle_leftovers_settings' );
 	delete_option( 'axle_leftovers_scan' );
 	delete_option( 'axle_leftovers_observed' );
@@ -42,6 +43,7 @@ function axle_leftovers_uninstall_site(): void {
 	delete_option( 'axle_leftovers_lookups' );
 	delete_option( 'axle_leftovers_dataset_meta' );
 	delete_option( 'axle_leftovers_reinstall' );
+	delete_option( 'axle_leftovers_plans' );
 
 	// Per-user notices and messages that may still be waiting.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on uninstall.

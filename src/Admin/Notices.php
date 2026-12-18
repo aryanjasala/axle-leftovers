@@ -145,16 +145,24 @@ final class Notices implements Service {
 	 * @return string[] Plain-text messages.
 	 */
 	public function pending_messages(): array {
+		$planned = 'axle_leftovers_planned_' . get_current_user_id();
+		$done    = get_transient( $planned );
+		$done    = is_array( $done ) ? array_map( 'strval', $done ) : array();
+		if ( $done ) {
+			// What a delete with "move its data to the trash" did.
+			delete_transient( $planned );
+		}
+
 		$key   = 'axle_leftovers_deleted_' . get_current_user_id();
 		$slugs = get_transient( $key );
 		if ( ! is_array( $slugs ) || ! $slugs ) {
-			return array();
+			return $done;
 		}
 		delete_transient( $key );
 
 		$this->scanner->ensure_fresh( 8.0 );
 		$groups   = $this->scanner->by_plugin( 'site' ) + $this->scanner->by_plugin( 'network' );
-		$messages = array();
+		$messages = $done;
 		foreach ( $slugs as $slug ) {
 			$group = $groups[ (string) $slug ] ?? null;
 			if ( ! $group ) {
