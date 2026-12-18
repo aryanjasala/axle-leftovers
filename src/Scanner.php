@@ -20,7 +20,7 @@ class Scanner {
 
 	public const OPTION = 'axle_leftovers_scan';
 
-	public const STEPS = array( 'plugins', 'themes', 'table', 'option', 'cron', 'postmeta', 'usermeta', 'termmeta', 'commentmeta', 'folder', 'template', 'globalstyles', 'customcss', 'posttype', 'taxonomy', 'role', 'cap', 'sitemeta', 'finish' );
+	public const STEPS = array( 'plugins', 'themes', 'table', 'option', 'cron', 'asaction', 'postmeta', 'usermeta', 'termmeta', 'commentmeta', 'folder', 'template', 'globalstyles', 'customcss', 'posttype', 'taxonomy', 'role', 'cap', 'sitemeta', 'finish' );
 
 	/**
 	 * Most items listed per type, so a site with thousands of stray transients stays usable.
@@ -415,7 +415,7 @@ class Scanner {
 			$type   = (string) $item['type'];
 			$counts = $group['counts'];
 			// Theme content is one item per theme, and a post type or taxonomy is one item for all its rows; the count that matters is the posts or terms.
-			$counts[ $type ]          = ( $counts[ $type ] ?? 0 ) + ( Themes::is_content_type( $type ) || Content::is_content_type( $type ) ? max( 1, (int) $item['rows'] ) : 1 );
+			$counts[ $type ]          = ( $counts[ $type ] ?? 0 ) + ( Themes::is_content_type( $type ) || Content::is_content_type( $type ) || 'asaction' === $type ? max( 1, (int) $item['rows'] ) : 1 );
 			$group['counts']          = $counts;
 			$group['items'][]         = $item;
 			$group['bytes']          += (int) $item['bytes'];
@@ -622,6 +622,18 @@ class Scanner {
 				foreach ( $this->inventory->cron_events() as $hook => $events ) {
 					if ( ! Core::is_protected( 'cron', $hook ) && ! has_action( $hook ) ) {
 						$raw['cron'][ $hook ] = array( 'rows' => count( $events ) );
+					}
+				}
+				return true;
+
+			case 'asaction':
+				// Pending and failed Action Scheduler actions whose hook nothing handles. One grouped query, then a callback check per hook.
+				foreach ( ( new ActionStore() )->hooks() as $hook => $stats ) {
+					if ( ! Core::is_protected( 'asaction', (string) $hook ) && ! has_action( (string) $hook ) ) {
+						$raw['asaction'][ (string) $hook ] = array(
+							'rows'  => $stats['rows'],
+							'bytes' => $stats['bytes'],
+						);
 					}
 				}
 				return true;

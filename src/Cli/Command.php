@@ -96,7 +96,7 @@ final class Command {
 	 * : Only items of deleted plugins (plugin) or deleted themes (theme).
 	 *
 	 * [--type=<type>]
-	 * : table, option, cron, postmeta, usermeta, termmeta, commentmeta, folder, template, globalstyles, customcss, posttype, taxonomy, role, cap or sitemeta.
+	 * : table, option, cron, asaction, postmeta, usermeta, termmeta, commentmeta, folder, template, globalstyles, customcss, posttype, taxonomy, role, cap or sitemeta.
 	 *
 	 * [--confidence=<level>]
 	 * : certain, likely, guess or unknown.
