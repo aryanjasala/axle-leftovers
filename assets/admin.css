@@ -258,3 +258,13 @@
 .axle-ui .axle-scroll {
 	position: relative;
 }
+
+.alo-delete-bulk {
+	margin: 12px 0;
+}
+
+.alo-delete-list {
+	margin: 4px 0 0;
+	list-style: disc;
+	padding-inline-start: 24px;
+}

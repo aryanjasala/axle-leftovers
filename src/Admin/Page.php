@@ -264,21 +264,31 @@ final class Page implements Service {
 			'axle-leftovers',
 			'axleLeftoversData',
 			array(
-				'noticeRoute' => '/axle-leftovers/v1/notice',
-				'i18n'        => array(
+				'noticeRoute'  => '/axle-leftovers/v1/notice',
+				'previewRoute' => ( 'plugins.php' === $hook && current_user_can( 'delete_plugins' ) && current_user_can( Settings::capability() ) ) ? '/axle-leftovers/v1/preview' : '',
+				'i18n'         => array(
 					/* translators: %d: number of items. */
-					'confirm'     => __( 'Move %d items to the trash? Each one is exported first, and you can restore the batch from the Trash tab.', 'axle-leftovers' ),
-					'confirmOne'  => __( 'Move 1 item to the trash? It is exported first, and you can restore it from the Trash tab.', 'axle-leftovers' ),
-					'trashTitle'  => __( 'Move to the trash?', 'axle-leftovers' ),
-					'trashOk'     => __( 'Move to trash', 'axle-leftovers' ),
-					'deleteTitle' => __( 'Delete for good?', 'axle-leftovers' ),
-					'typeName'    => __( 'Type each name to confirm. This is needed when the owner is not certain, and always for posts and terms:', 'axle-leftovers' ),
-					'nothing'     => __( 'Pick at least one item.', 'axle-leftovers' ),
-					'mismatch'    => __( 'The typed name does not match. Check it and try again.', 'axle-leftovers' ),
+					'confirm'         => __( 'Move %d items to the trash? Each one is exported first, and you can restore the batch from the Trash tab.', 'axle-leftovers' ),
+					'confirmOne'      => __( 'Move 1 item to the trash? It is exported first, and you can restore it from the Trash tab.', 'axle-leftovers' ),
+					'trashTitle'      => __( 'Move to the trash?', 'axle-leftovers' ),
+					'trashOk'         => __( 'Move to trash', 'axle-leftovers' ),
+					'deleteTitle'     => __( 'Delete for good?', 'axle-leftovers' ),
+					'typeName'        => __( 'Type each name to confirm. This is needed when the owner is not certain, and always for posts and terms:', 'axle-leftovers' ),
+					'nothing'         => __( 'Pick at least one item.', 'axle-leftovers' ),
+					'mismatch'        => __( 'The typed name does not match. Check it and try again.', 'axle-leftovers' ),
 					/* translators: %s: item name. */
-					'typeLabel'   => __( 'Type %s', 'axle-leftovers' ),
-					'working'     => __( 'Working. This can take a moment.', 'axle-leftovers' ),
-					'deleteError' => __( 'Could not check what the deleted plugin or theme left behind. Open Tools > Leftovers to review it.', 'axle-leftovers' ),
+					'typeLabel'       => __( 'Type %s', 'axle-leftovers' ),
+					'working'         => __( 'Working. This can take a moment.', 'axle-leftovers' ),
+					/* translators: %s: plugin name. */
+					'deleteTitle2'    => __( 'Delete %s?', 'axle-leftovers' ),
+					/* translators: %s: list such as "3 tables and 41 options (4.2 MB)". */
+					'deleteWrote'     => __( 'This plugin wrote %s. Leftovers can move that data to its trash after the plugin is deleted, and you can restore it from there.', 'axle-leftovers' ),
+					'deleteWroteMany' => __( 'Leftovers can move the data these plugins wrote to its trash after they are deleted, and you can restore it from there.', 'axle-leftovers' ),
+					'deleteTrash'     => __( 'Delete and move its data to the trash', 'axle-leftovers' ),
+					'deleteOnly'      => __( 'Delete the plugin only', 'axle-leftovers' ),
+					'cancel'          => __( 'Cancel', 'axle-leftovers' ),
+					'deleteBulk'      => __( 'Also move the data these plugins wrote to the Leftovers trash', 'axle-leftovers' ),
+					'deleteError'     => __( 'Could not check what the deleted plugin or theme left behind. Open Tools > Leftovers to review it.', 'axle-leftovers' ),
 				),
 			)
 		);
