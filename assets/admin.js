@@ -468,7 +468,12 @@
 			}
 		}
 
-		/** Hands the click back to core, which asks its own question and deletes over AJAX. */
+		/**
+		 * Hands the click back to core, which asks its own question and deletes over AJAX.
+		 *
+		 * @param {Element} link  The Delete link.
+		 * @param {boolean} trash Whether to move the plugin's data to the trash afterwards.
+		 */
 		function proceed( link, trash ) {
 			choice = trash;
 			skip = true;
