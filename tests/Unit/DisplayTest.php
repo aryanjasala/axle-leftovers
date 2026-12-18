@@ -37,6 +37,11 @@ final class DisplayTest extends LeftoversTestCase {
 		$this->assertSame( '1 template change', Display::count_list( array( 'template' => 1 ) ) );
 	}
 
+	public function test_count_list_names_scheduled_actions(): void {
+		$this->assertSame( '12 scheduled actions and 1 option', Display::count_list( array( 'asaction' => 12, 'option' => 1 ) ) );
+		$this->assertSame( 'c', \AryanX\Axle\Leftovers\Attribution::key_for( 'asaction' ) );
+	}
+
 	public function test_time_is_relative_with_the_exact_time_and_empty_for_no_time(): void {
 		$html = Display::time( '2026-11-01 10:00:00' );
 
