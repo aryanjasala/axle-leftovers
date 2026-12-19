@@ -63,6 +63,13 @@ final class Plugin {
 	private Reinstall $reinstall;
 
 	/**
+	 * The network sweep.
+	 *
+	 * @var Network
+	 */
+	private Network $network;
+
+	/**
 	 * Starts the plugin. Runs on `plugins_loaded`.
 	 */
 	public static function boot(): void {
@@ -91,6 +98,7 @@ final class Plugin {
 		$this->scanner   = new Scanner( $this->ledger, $inventory, new Attribution( $this->ledger, new Dataset() ), new References(), $this->recorder );
 		$this->trash     = new Trash( $this->scanner, $inventory, new Storage() );
 		$this->reinstall = new Reinstall( $this->trash, $inventory );
+		$this->network   = new Network( $this->scanner, $this->trash, $this->ledger );
 	}
 
 	/**
@@ -139,6 +147,15 @@ final class Plugin {
 	}
 
 	/**
+	 * The network sweep.
+	 *
+	 * @return Network
+	 */
+	public function network(): Network {
+		return $this->network;
+	}
+
+	/**
 	 * Registers the services.
 	 */
 	private function register(): void {
@@ -149,20 +166,23 @@ final class Plugin {
 			$this->recorder,
 			new Observer(),
 			new Cron( $this->scanner, $this->trash ),
-			new Page( $this->scanner, $this->trash, $this->ledger, $this->recorder, $this->reinstall ),
+			new Page( $this->scanner, $this->trash, $this->ledger, $this->recorder, $this->reinstall, $this->network ),
 			new Notices( $this->scanner, $this->trash, $this->reinstall ),
 			new Controller( $this->scanner, $this->trash, $this->reinstall ),
 			new Abilities( $this->scanner, $this->trash, null, $this->reinstall ),
 			new SiteHealth( $this->scanner, $this->reinstall ),
 			new Privacy( $this->trash ),
 		);
+		if ( is_multisite() ) {
+			$services[] = $this->network;
+		}
 
 		foreach ( $services as $service ) {
 			$service->register();
 		}
 
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'axle-leftovers', new Command( $this->scanner, $this->trash, $this->ledger, null, $this->reinstall ) );
+			\WP_CLI::add_command( 'axle-leftovers', new Command( $this->scanner, $this->trash, $this->ledger, null, $this->reinstall, $this->network ) );
 		}
 	}
 }
