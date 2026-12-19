@@ -172,6 +172,30 @@ final class Core {
 	}
 
 	/**
+	 * Whether an item belongs to a library many plugins bundle, so no single plugin owns it.
+	 *
+	 * @param string $type Item type.
+	 * @param string $name Name (tables with the prefix).
+	 * @return bool
+	 */
+	public static function is_shared_library_item( string $type, string $name ): bool {
+		global $wpdb;
+
+		$patterns = array(
+			'table'  => '/^' . preg_quote( (string) $wpdb->base_prefix, '/' ) . '(\d+_)?actionscheduler_(actions|claims|groups|logs)$/',
+			'option' => '/^(_transient_(timeout_)?)?action_scheduler_/',
+		);
+		/**
+		 * Filters the name patterns of shared libraries, by item type. Items matching are never credited to a single plugin by the runtime recorder.
+		 *
+		 * @param array<string, string> $patterns Type => regular expression.
+		 */
+		$patterns = (array) apply_filters( 'axle_leftovers_shared_library_patterns', $patterns );
+
+		return isset( $patterns[ $type ] ) && 1 === @preg_match( $patterns[ $type ], $name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A filtered pattern may be invalid; that means no match.
+	}
+
+	/**
 	 * Whether a name matches one of core's name families.
 	 *
 	 * @param string $type Item type.

@@ -593,7 +593,8 @@ class Scanner {
 		switch ( $type ) {
 			case 'table':
 				foreach ( $this->inventory->tables() as $table ) {
-					if ( ! Core::is_protected( 'table', $table ) ) {
+					// A loaded Action Scheduler is in use, whichever plugin bundles it.
+					if ( ! Core::is_protected( 'table', $table ) && ! ( function_exists( 'as_has_scheduled_action' ) && Core::is_shared_library_item( 'table', $table ) ) ) {
 						$raw['table'][ $table ] = array();
 					}
 				}

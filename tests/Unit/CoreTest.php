@@ -54,6 +54,13 @@ final class CoreTest extends LeftoversTestCase {
 		);
 	}
 
+	public function test_shared_library_items_are_not_credited_to_one_plugin(): void {
+		$this->assertTrue( Core::is_shared_library_item( 'table', 'wp_actionscheduler_actions' ) );
+		$this->assertTrue( Core::is_shared_library_item( 'option', 'action_scheduler_lock_async-request-runner' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'table', 'wp_acme_actions' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'cron', 'action_scheduler_run_queue' ) );
+	}
+
 	public function test_plugin_items_are_not(): void {
 		foreach ( array( array( 'table', 'wp_acme_log' ), array( 'option', 'acme_settings' ), array( 'cron', 'acme_sync' ), array( 'folder', 'acme' ), array( 'postmeta', '_acme' ) ) as $item ) {
 			$this->assertFalse( Core::is_protected( $item[0], $item[1] ), $item[1] );
