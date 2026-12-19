@@ -112,6 +112,7 @@ class Attribution {
 			'option'      => 'o',
 			'sitemeta'    => 'o',
 			'cron'        => 'c',
+			'asaction'    => 'c',
 			'postmeta'    => 'm',
 			'usermeta'    => 'm',
 			'termmeta'    => 'm',

@@ -143,6 +143,11 @@ class Trash {
 				$fail( 'protected', Messages::get( 'protected', $name ) );
 				continue;
 			}
+			if ( 'asaction' === $type && has_action( $name ) ) {
+				// Something handles this hook now: its actions are live work.
+				$fail( 'registered', Messages::get( 'registered', $name ) );
+				continue;
+			}
 			$item = $this->scanner->item( $type, $name, false );
 			if ( ! $item ) {
 				$fail( 'not_listed', Messages::get( 'not_listed', $name ) );
@@ -672,6 +677,8 @@ class Trash {
 				return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT meta_id FROM %i WHERE meta_key = %s AND site_id = %d', $wpdb->sitemeta, $name, get_current_network_id() ) );
 			case 'cron':
 				return isset( $this->inventory->cron_events()[ $name ] );
+			case 'asaction':
+				return ( new ActionStore() )->count( $name ) > 0;
 			case 'postmeta':
 			case 'usermeta':
 			case 'termmeta':
@@ -749,6 +756,9 @@ class Trash {
 				break;
 			case 'cron':
 				$result = $this->trash_cron( $name, $file . '.json' );
+				break;
+			case 'asaction':
+				$result = $this->trash_actions( $name, $file . '.jsonl' );
 				break;
 			case 'postmeta':
 			case 'usermeta':
@@ -972,6 +982,34 @@ class Trash {
 		return array(
 			'payload'  => $payload,
 			'location' => '',
+			'export'   => $file,
+		);
+	}
+
+	/**
+	 * Action Scheduler actions of one hook: copied with their logs to a JSON-lines export, then deleted in id ranges.
+	 *
+	 * @param string $hook Hook name.
+	 * @param string $file Export path; also what restore reads.
+	 * @return array|WP_Error
+	 */
+	private function trash_actions( string $hook, string $file ) {
+		$store  = new ActionStore();
+		$copied = $store->copy( $hook, $this->storage->dir( 'exports' ) . '/' . substr( $file, 8 ), $this->storage );
+		if ( null === $copied ) {
+			return new WP_Error( 'axle_leftovers_export', Messages::get( 'export_failed', $hook ) );
+		}
+		if ( $copied < 1 ) {
+			return new WP_Error( 'axle_leftovers_missing', Messages::get( 'missing', $hook ) );
+		}
+		$store->delete( $hook );
+
+		return array(
+			'payload'  => array(
+				'rows' => $copied,
+				'file' => $file,
+			),
+			'location' => $file,
 			'export'   => $file,
 		);
 	}
@@ -1804,6 +1842,12 @@ class Trash {
 						'events' => $this->inventory->cron_events()[ $name ] ?? array(),
 					);
 					break;
+				case 'asaction':
+					if ( null === ( new ActionStore() )->copy( $name, $base . '.jsonl', $this->storage ) ) {
+						return new WP_Error( 'axle_leftovers_export', Messages::get( 'export_failed', $name ) );
+					}
+					$files[] = $base . '.jsonl';
+					continue 2;
 				case 'role':
 					$data = array( 'role' => $name ) + ( $this->inventory->roles()[ $name ] ?? array() );
 					break;
@@ -2051,6 +2095,9 @@ class Trash {
 				}
 				$this->storage->delete( dirname( $from ) );
 				return true;
+
+			case 'asaction':
+				return ( new ActionStore() )->restore( $name, $this->storage->dir() . '/' . (string) ( $payload['file'] ?? '' ) );
 
 			case 'role':
 				if ( get_role( $name ) ) {

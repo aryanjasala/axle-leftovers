@@ -74,6 +74,10 @@ final class Display {
 					/* translators: %s: number of cron events. */
 					$parts[] = sprintf( _n( '%s cron event', '%s cron events', $count, 'axle-leftovers' ), number_format_i18n( $count ) );
 					break;
+				case 'asaction':
+					/* translators: %s: number of scheduled actions nothing handles. */
+					$parts[] = sprintf( _n( '%s scheduled action', '%s scheduled actions', $count, 'axle-leftovers' ), number_format_i18n( $count ) );
+					break;
 				case 'folder':
 					/* translators: %s: number of folders. */
 					$parts[] = sprintf( _n( '%s uploads folder', '%s uploads folders', $count, 'axle-leftovers' ), number_format_i18n( $count ) );

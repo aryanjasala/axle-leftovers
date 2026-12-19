@@ -464,6 +464,7 @@ final class Settings {
 			'table'        => __( 'Table', 'axle-leftovers' ),
 			'option'       => __( 'Option', 'axle-leftovers' ),
 			'cron'         => __( 'Cron event', 'axle-leftovers' ),
+			'asaction'     => __( 'Scheduled action', 'axle-leftovers' ),
 			'postmeta'     => __( 'Post meta', 'axle-leftovers' ),
 			'usermeta'     => __( 'User meta', 'axle-leftovers' ),
 			'termmeta'     => __( 'Term meta', 'axle-leftovers' ),

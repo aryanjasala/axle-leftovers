@@ -7,6 +7,7 @@
 | `table` | Full table name, with the prefix | SQL export (up to 200 MB), then `RENAME TABLE` to `{prefix}axlt_<id>` | Renamed back; refused when the name is taken |
 | `option` | Option name; transients as `_transient_<name>` | Row exported (with a transient's timeout row), then deleted | Re-inserted with the same value and autoload |
 | `cron` | Hook | Every event (time, arguments, schedule, interval) exported, then unscheduled | Rescheduled; a past next run becomes now plus the interval |
+| `asaction` | Hook of Action Scheduler actions that are pending or failed, not claimed by a worker, and that no code handles | Actions, their log lines and group names exported to JSON lines in id ranges, then deleted. Finished actions stay | Re-inserted with their original IDs; refused when any ID exists again. Never listed while the hook has a callback or its owner is installed |
 | `postmeta`, `usermeta`, `termmeta`, `commentmeta` | Meta key | Rows copied to a JSON-lines export in batches of 1,000, then deleted in batches | Re-inserted in batches with their original IDs; refused when rows with the key exist again |
 | `folder` | Top-level uploads folder | File list exported, folder renamed into `uploads/axle-leftovers/trash/<id>/` | Moved back |
 | `role` | Role | Definition exported, role removed; refused while users have it | Re-added |
@@ -113,6 +114,7 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_dataset_max_bytes` | `int $bytes` | 15 MB (100 KB to 100 MB) |
 | `axle_leftovers_scan_batch_size` | `int $rows` | 20000 (100 to 1000000) |
 | `axle_leftovers_meta_batch_size` | `int $rows` | 1000 (10 to 10000) |
+| `axle_leftovers_action_batch_size` | `int $rows` | 500 (50 to 5000), Action Scheduler actions copied, deleted or restored per query |
 | `axle_leftovers_export_max_bytes` | `int $bytes` | 200 MB, from Settings |
 | `axle_leftovers_keep_exports` | `bool $keep` | false, from Settings |
 | `axle_leftovers_retention_days` | `int $days` | 30 (1 to 3650), from Settings |
