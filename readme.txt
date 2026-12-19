@@ -54,10 +54,6 @@ For a deleted plugin's post types and taxonomies: the posts, with their meta, co
 
 On multisite, each site lists its own leftovers. Network options, user meta and the main site's tables are listed in Network Admin.
 
-= Can I clean up after a plugin deleted from the whole network? =
-
-Yes. In Network Admin, open Settings > Leftovers > All sites and scan all sites. The table lists each owner with the sites it left items on. Move to trash everywhere moves them to each site's own trash, one batch per site, and Restore everywhere puts them back. Items that need a typed name stay where they are, so review those on the site's own Leftovers screen. WP-CLI: `wp axle-leftovers network scan`.
-
 = WP-CLI =
 
 * `wp axle-leftovers list [--plugin=] [--theme=] [--kind=] [--type=] [--confidence=] [--format=]`
@@ -125,6 +121,10 @@ The top 10,000 plugins on WordPress.org by installs, scanned with the same scann
 = Is the export folder safe on nginx? =
 
 It has `.htaccess` and `web.config` deny rules, which nginx ignores. The file names are random batch IDs, and the trash is purged after 30 days. On nginx, add `location ^~ /wp-content/uploads/axle-leftovers/ { deny all; }`.
+
+= Can I clean up after a plugin deleted from the whole network? =
+
+Yes. In Network Admin, open Settings > Leftovers > All sites and scan all sites. The table lists each owner with the sites it left items on. Move to trash everywhere moves them to each site's own trash, one batch per site, and Restore everywhere puts them back. Items that need a typed name stay where they are, so review those on the site's own Leftovers screen. WP-CLI: `wp axle-leftovers network scan`.
 
 == Screenshots ==
 
