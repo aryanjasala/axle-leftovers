@@ -86,6 +86,10 @@ test.describe( 'Axle Leftovers', () => {
 		await expect( card.locator( 'tr[data-item="option:lm_cache"]' ) ).toContainText( 'Autoloaded' );
 	} );
 
+	test( 'the network sweep command refuses on a single site', () => {
+		expect( seed.succeeds( 'axle-leftovers', 'network', 'list' ) ).toBe( false );
+	} );
+
 	test( 'move everything to the trash, then restore the batch exactly', async ( { page } ) => {
 		seed.makeLeftovers();
 		const sum = seed.checksum( 'wp_lm_items' );
