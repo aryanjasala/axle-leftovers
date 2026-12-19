@@ -28,28 +28,28 @@ final class Plugin {
 	private static ?Plugin $instance = null;
 
 	/**
-	 * The ledger.
+	 * The ledger of plugins seen and when each item was first seen.
 	 *
 	 * @var Ledger
 	 */
 	private Ledger $ledger;
 
 	/**
-	 * The recorder.
+	 * The recorder that notes which plugin creates what, as it happens.
 	 *
 	 * @var Recorder
 	 */
 	private Recorder $recorder;
 
 	/**
-	 * The scanner.
+	 * The background scan.
 	 *
 	 * @var Scanner
 	 */
 	private Scanner $scanner;
 
 	/**
-	 * The trash.
+	 * The trash, with undo.
 	 *
 	 * @var Trash
 	 */
@@ -94,7 +94,7 @@ final class Plugin {
 	}
 
 	/**
-	 * The ledger.
+	 * The ledger of plugins seen and when each item was first seen.
 	 *
 	 * @return Ledger
 	 */
@@ -103,7 +103,7 @@ final class Plugin {
 	}
 
 	/**
-	 * The recorder.
+	 * The recorder that notes which plugin creates what, as it happens.
 	 *
 	 * @return Recorder
 	 */
@@ -112,7 +112,7 @@ final class Plugin {
 	}
 
 	/**
-	 * The scanner.
+	 * The background scan.
 	 *
 	 * @return Scanner
 	 */
@@ -121,7 +121,7 @@ final class Plugin {
 	}
 
 	/**
-	 * The trash.
+	 * The trash, with undo.
 	 *
 	 * @return Trash
 	 */

@@ -297,12 +297,13 @@ test.describe( 'Axle Leftovers', () => {
 		await page.locator( '#alo-confirm' ).getByRole( 'button', { name: 'Move to trash' } ).click();
 		await expect( page.locator( '.alo-notice' ) ).toContainText( 'Moved 1 item' );
 		const batch = seed.query( "SELECT batch_id FROM wp_axle_leftovers_trash WHERE name = 'lm_flags'" )[ 0 ][ 0 ];
-		expect( await page.evaluate( () => window.aloEvents ) ).toEqual( [ [ 'trashed', batch, 1 ] ] );
+		// The notice is in the page's HTML; the event fires once its scripts have run, so wait for it.
+		await expect.poll( () => page.evaluate( () => window.aloEvents ) ).toEqual( [ [ 'trashed', batch, 1 ] ] );
 
 		await page.goto( `${ SCREEN }&tab=trash` );
 		await page.getByRole( 'button', { name: 'Restore lm_flags' } ).click();
 		await expect( page.locator( '.alo-notice' ) ).toContainText( 'Restored 1 item.' );
-		expect( await page.evaluate( () => window.aloEvents ) ).toEqual( [ [ 'restored', 1 ] ] );
+		await expect.poll( () => page.evaluate( () => window.aloEvents ) ).toEqual( [ [ 'restored', 1 ] ] );
 		expect( seed.succeeds( 'option', 'get', 'lm_flags' ) ).toBe( true );
 	} );
 

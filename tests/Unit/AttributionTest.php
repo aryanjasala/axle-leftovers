@@ -128,6 +128,8 @@ final class AttributionTest extends LeftoversTestCase {
 	public function test_guess_prefixes(): void {
 		$this->assertSame( array( 'contact_form_7_', 'contact-form-7-', 'contact-form-7_', 'f7_' ), Attribution::guess_prefixes( 'contact-form-7' ) );
 		$this->assertSame( array( 'redirection_', 'redirection-' ), Attribution::guess_prefixes( 'redirection' ) );
+		// The initials of woocommerce-payments spell wp_, which would claim WordPress's own options.
+		$this->assertSame( array( 'woocommerce_payments_', 'woocommerce-payments-', 'woocommerce-payments_', 'woocommerce_' ), Attribution::guess_prefixes( 'woocommerce-payments' ) );
 	}
 
 	/**

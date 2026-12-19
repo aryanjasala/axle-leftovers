@@ -59,7 +59,7 @@ final class SiteHealth implements Service {
 	}
 
 	/**
-	 * Adds the test.
+	 * Adds the autoloaded leftovers test to Site Health.
 	 *
 	 * @param array $tests Tests.
 	 * @return array

@@ -607,7 +607,7 @@ final class Command {
 	}
 
 	/**
-	 * `trash list`.
+	 * Runs `wp axle-leftovers trash list`.
 	 *
 	 * @param array $assoc_args Options.
 	 */
@@ -617,7 +617,7 @@ final class Command {
 	}
 
 	/**
-	 * `trash purge`.
+	 * Runs `wp axle-leftovers trash purge`.
 	 *
 	 * @param array $assoc_args Options.
 	 */
