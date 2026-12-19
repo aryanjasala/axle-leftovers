@@ -1634,7 +1634,7 @@ final class Page implements Service {
 
 		$class = in_array( $flash['type'], array( 'success', 'warning', 'error' ), true ) ? $flash['type'] : 'info';
 		printf(
-			'<div class="notice notice-%1$s alo-notice"%2$s data-alo-tone="%3$s" role="%4$s"><p>%5$s',
+			'<div class="notice notice-%1$s alo-notice"%2$s data-alo-tone="%3$s" role="%4$s"><div class="alo-notice-body">%5$s',
 			esc_attr( $class ),
 			'' !== $flash['event'] ? ' data-alo-event="' . esc_attr( $flash['event'] ) . '" data-alo-payload="' . esc_attr( (string) wp_json_encode( $flash['payload'] ) ) . '"' : '',
 			esc_attr( $class ),
@@ -1650,7 +1650,7 @@ final class Page implements Service {
 		if ( 'reinstalled' === $flash['event'] && ! empty( $flash['payload']['id'] ) ) {
 			$this->undo_form( (string) $flash['payload']['id'] );
 		}
-		echo '</p></div>';
+		echo '</div></div>';
 	}
 
 	/**
