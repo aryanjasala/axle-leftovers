@@ -80,6 +80,8 @@ if ( is_multisite() ) {
 
 		$axle_leftovers_offset += 100;
 	} while ( $axle_leftovers_sites );
+
+	delete_site_option( 'axle_leftovers_network' );
 } else {
 	axle_leftovers_uninstall_site();
 }
