@@ -220,6 +220,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 
 ## REST
 
+`axle-leftovers/v1`: `GET /items` (`plugin`, `theme`, `kind`, `type`, `confidence`), `GET /trash`, `POST /trash` (`items`, `confirm_names`), `DELETE /trash` (`older_than`, `batch`), `POST /restore` (`batch`, `items`), `POST /scan`, `GET /content` (`type`, `name`: one post type or taxonomy item with its summary), `GET /reinstall` (`plugin`), `POST /reinstall/restore` (`plugin`, `items`), `POST /reinstall/undo` (`id`), `GET /observation`, `GET /notice`. Same capability.
 
 ## WP-CLI
 
