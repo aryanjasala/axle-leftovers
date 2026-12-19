@@ -14,6 +14,7 @@ use AryanX\Axle\Leftovers\Inventory;
 use AryanX\Axle\Leftovers\Ledger;
 use AryanX\Axle\Leftovers\Lookup;
 use AryanX\Axle\Leftovers\Messages;
+use AryanX\Axle\Leftovers\Network;
 use AryanX\Axle\Leftovers\Observer;
 use AryanX\Axle\Leftovers\Recorder;
 use AryanX\Axle\Leftovers\Reinstall;
@@ -90,6 +91,13 @@ final class Page implements Service {
 	private Reinstall $reinstall;
 
 	/**
+	 * The network sweep.
+	 *
+	 * @var Network
+	 */
+	private Network $sweep;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Scanner        $scanner   Scanner.
@@ -97,13 +105,15 @@ final class Page implements Service {
 	 * @param Ledger         $ledger    Ledger.
 	 * @param Recorder       $recorder  Recorder.
 	 * @param Reinstall|null $reinstall Reinstall restore. Default: a new one.
+	 * @param Network|null   $sweep     Network sweep. Default: a new one.
 	 */
-	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, Recorder $recorder, ?Reinstall $reinstall = null ) {
+	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, Recorder $recorder, ?Reinstall $reinstall = null, ?Network $sweep = null ) {
 		$this->scanner   = $scanner;
 		$this->trash     = $trash;
 		$this->ledger    = $ledger;
 		$this->recorder  = $recorder;
 		$this->reinstall = $reinstall ?? new Reinstall( $trash, new Inventory() );
+		$this->sweep     = $sweep ?? new Network( $scanner, $trash, $ledger );
 		$this->lookup    = new Lookup();
 		$this->updater   = new DatasetUpdater();
 	}
@@ -318,6 +328,8 @@ final class Page implements Service {
 		);
 		if ( ! $network ) {
 			$tabs['settings'] = __( 'Settings', 'axle-leftovers' );
+		} else {
+			$tabs['sweep'] = __( 'All sites', 'axle-leftovers' );
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab switch.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'plugins';
@@ -409,6 +421,9 @@ final class Page implements Service {
 				break;
 			case 'ledger':
 				$this->render_ledger();
+				break;
+			case 'sweep':
+				$this->render_sweep();
 				break;
 			case 'settings':
 				$this->render_settings();
@@ -1236,6 +1251,80 @@ final class Page implements Service {
 	}
 
 	/**
+	 * The All sites tab: what each owner left across the network, and one button to trash it everywhere.
+	 */
+	private function render_sweep(): void {
+		$state  = Network::state();
+		$owners = $this->sweep->owners();
+
+		echo '<p class="axle-intro">' . esc_html__( 'Delete a plugin from the network and every site that used it keeps its tables and options. Scan all sites once, see what each owner left on which site, and move it to the trash of every site in one step. Each site keeps its own trash, so each site can restore its own batch.', 'axle-leftovers' ) . '</p>';
+
+		echo '<div class="axle-toolbar alo-sweep-status">';
+		if ( 'running' === $state['status'] ) {
+			$left = count( (array) $state['queue'] );
+			/* translators: 1: sites scanned, 2: sites in the sweep. */
+			echo '<strong>' . esc_html( sprintf( __( 'Scanned %1$s of %2$s sites.', 'axle-leftovers' ), number_format_i18n( max( 0, (int) $state['total'] - $left ) ), number_format_i18n( (int) $state['total'] ) ) ) . '</strong>';
+		} elseif ( '' !== $state['finished_gmt'] ) {
+			/* translators: %s: number of sites. */
+			echo '<span class="axle-muted">' . esc_html( sprintf( _n( 'Scanned %s site.', 'Scanned %s sites.', count( $state['sites'] ), 'axle-leftovers' ), number_format_i18n( count( $state['sites'] ) ) ) ) . ' ' . esc_html__( 'Last sweep finished:', 'axle-leftovers' ) . ' ' . Display::time( (string) $state['finished_gmt'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		} else {
+			echo '<span class="axle-muted">' . esc_html__( 'No sweep yet.', 'axle-leftovers' ) . '</span>';
+		}
+		echo '<span class="axle-toolbar__end">';
+		$this->action_form( 'sweep_scan', 'running' === $state['status'] ? __( 'Continue scanning', 'axle-leftovers' ) : __( 'Scan all sites', 'axle-leftovers' ), true );
+		echo '</span></div>';
+
+		if ( ! $owners ) {
+			echo '<div class="axle-empty alo-empty"><p>' . esc_html__( 'No site has leftovers from a deleted plugin or theme. Scan all sites to check again.', 'axle-leftovers' ) . '</p></div>';
+			return;
+		}
+
+		echo '<table class="widefat striped alo-sweep"><thead><tr>';
+		foreach ( array( __( 'Owner', 'axle-leftovers' ), __( 'Sites', 'axle-leftovers' ), __( 'Items', 'axle-leftovers' ), __( 'Size', 'axle-leftovers' ), '' ) as $heading ) {
+			echo '<th scope="col">' . esc_html( $heading ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		foreach ( $owners as $owner => $group ) {
+			echo '<tr data-owner="' . esc_attr( (string) $owner ) . '"><td><strong>' . esc_html( $group['name'] ) . '</strong> ' . Display::badge( $group['confidence'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>';
+			echo '<details><summary>' . esc_html( number_format_i18n( count( $group['sites'] ) ) ) . '</summary><ul class="alo-sweep-sites">';
+			foreach ( $group['sites'] as $id => $site ) {
+				$link = get_admin_url( (int) $id, 'tools.php?page=' . self::SLUG );
+				/* translators: %s: number of items. */
+				echo '<li><a href="' . esc_url( $link ) . '">' . esc_html( $site['label'] ) . '</a> ' . esc_html( sprintf( _n( '%s item', '%s items', $site['items'], 'axle-leftovers' ), number_format_i18n( $site['items'] ) ) ) . '</li>';
+			}
+			echo '</ul></details></td>';
+			echo '<td>' . esc_html( number_format_i18n( $group['items'] ) ) . '</td><td>' . esc_html( Display::size( (int) $group['bytes'] ) ) . '</td><td class="alo-sweep-actions">';
+			/* translators: 1: number of items, 2: number of sites. */
+			$text = sprintf( _n( 'Move %1$s item on %2$s site to the trash? Each site gets its own batch, exported first, that its admins can restore. Items that need a typed name stay where they are.', 'Move %1$s items on %2$s sites to the trash? Each site gets its own batch, exported first, that its admins can restore. Items that need a typed name stay where they are.', $group['items'], 'axle-leftovers' ), number_format_i18n( $group['items'] ), number_format_i18n( count( $group['sites'] ) ) );
+			$this->owner_form( 'sweep_trash', (string) $owner, __( 'Move to trash everywhere', 'axle-leftovers' ), $text, __( 'Move to the trash on every site?', 'axle-leftovers' ), __( 'Move to trash', 'axle-leftovers' ) );
+			if ( ! empty( $state['trashed'][ $owner ] ) ) {
+				$this->owner_form( 'sweep_restore', (string) $owner, __( 'Restore everywhere', 'axle-leftovers' ) );
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * A one-button form that names an owner, on the network screen.
+	 *
+	 * @param string $action  Action.
+	 * @param string $owner   Owner slug.
+	 * @param string $label   Button label.
+	 * @param string $confirm The question asked in place, or ''.
+	 * @param string $title   The question's title.
+	 * @param string $ok      The confirm button's label.
+	 */
+	private function owner_form( string $action, string $owner, string $label, string $confirm = '', string $title = '', string $ok = '' ): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="alo-inline-form alo-' . esc_attr( $action ) . '-form">';
+		$this->hidden( $action, true );
+		echo '<input type="hidden" name="owner" value="' . esc_attr( $owner ) . '">';
+		echo '<button type="submit" class="button"' . ( '' !== $confirm ? ' data-alo-confirm="' . esc_attr( $confirm ) . '" data-alo-confirm-title="' . esc_attr( $title ) . '" data-alo-confirm-label="' . esc_attr( '' !== $ok ? $ok : $label ) . '"' : '' ) . '>' . esc_html( $label ) . '</button>';
+		echo '</form>';
+	}
+
+	/**
 	 * The in-place confirm step the script fills in and moves under the button that asked.
 	 */
 	private function render_confirm(): void {
@@ -1282,6 +1371,47 @@ final class Page implements Service {
 	}
 
 	/**
+	 * Moves an owner's items to the trash on every site, or restores them. The nonce and capability were checked in handle().
+	 *
+	 * @param bool $trash True to trash, false to restore.
+	 */
+	private function handle_sweep( bool $trash ): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in handle() before this runs.
+		$owner = isset( $_POST['owner'] ) ? sanitize_text_field( wp_unslash( $_POST['owner'] ) ) : '';
+		if ( '' === $owner || ! is_multisite() ) {
+			return;
+		}
+
+		if ( $trash ) {
+			$results = $this->sweep->trash_owner( $owner );
+			/* translators: 1: number of items, 2: number of sites. */
+			$format = _n_noop( 'Moved %1$s item to the trash on %2$s site.', 'Moved %1$s items to the trash on %2$s sites.', 'axle-leftovers' );
+		} else {
+			$results = $this->sweep->restore_owner( $owner );
+			/* translators: 1: number of items, 2: number of sites. */
+			$format = _n_noop( 'Restored %1$s item on %2$s site.', 'Restored %1$s items on %2$s sites.', 'axle-leftovers' );
+		}
+		if ( is_wp_error( $results ) ) {
+			$this->set_flash( 'error', $results->get_error_message() );
+			return;
+		}
+
+		$count = array_sum( array_column( $results, 'count' ) );
+		$sites = count(
+			array_filter(
+				$results,
+				static function ( array $row ): bool {
+					return in_array( $row['status'], array( 'trashed', 'restored', 'partial' ), true );
+				}
+			)
+		);
+		$notes = array_filter( array_column( $results, 'message' ) );
+		$text  = sprintf( translate_nooped_plural( $format, $count, 'axle-leftovers' ), number_format_i18n( $count ), number_format_i18n( $sites ) );
+		$text .= $notes ? ' ' . implode( ' ', array_unique( array_map( 'strval', $notes ) ) ) : '';
+		$this->set_flash( $notes ? 'warning' : 'success', $text );
+	}
+
+	/**
 	 * Handles every form on the screen.
 	 */
 	public function handle(): void {
@@ -1305,6 +1435,28 @@ final class Page implements Service {
 				$this->scanner->start();
 				$this->scanner->step( 15.0 );
 				$this->set_flash( 'success', __( 'Scan started. Results below are up to date unless the screen says the scan still runs.', 'axle-leftovers' ) );
+				break;
+
+			case 'sweep_scan':
+				$tab = 'sweep';
+				if ( ! is_multisite() ) {
+					break;
+				}
+				if ( ! $this->sweep->is_running() ) {
+					$this->sweep->start();
+				}
+				$done = $this->sweep->step( 15.0 );
+				$this->set_flash( 'success', $done ? __( 'Every site is scanned.', 'axle-leftovers' ) : __( 'Scanning the sites. Press Continue scanning until every site is done.', 'axle-leftovers' ) );
+				break;
+
+			case 'sweep_trash':
+				$tab = 'sweep';
+				$this->handle_sweep( true );
+				break;
+
+			case 'sweep_restore':
+				$tab = 'sweep';
+				$this->handle_sweep( false );
 				break;
 
 			case 'trash':
