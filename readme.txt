@@ -52,6 +52,8 @@ For a deleted theme: its Customizer settings, its options, transients, cron even
 
 For a deleted plugin's post types and taxonomies: the posts, with their meta, comments, revisions and term links, and the terms, that nothing registers any more. The events plugin is long gone and 4,000 `event` posts still sit in `wp_posts`, invisible in wp-admin. Leftovers lists them with counts per status, the dates and a few example titles, so you can tell what they are, and moves them to the trash in batches. A restore brings back the same IDs.
 
+Before you delete a plugin: the Plugins screen says what the plugin wrote that still exists ("3 tables and 41 options, 4.2 MB") and offers "Delete and move its data to the trash". The data moves after WordPress ran the plugin's own uninstall, as one batch you can restore.
+
 On multisite, each site lists its own leftovers. Network options, user meta and the main site's tables are listed in Network Admin.
 
 = WP-CLI =
@@ -59,6 +61,7 @@ On multisite, each site lists its own leftovers. Network options, user meta and 
 * `wp axle-leftovers list [--plugin=] [--theme=] [--kind=] [--type=] [--confidence=] [--format=]`
 * `wp axle-leftovers show <type> <name>`
 * `wp axle-leftovers scan [--rescan-signatures]`
+* `wp axle-leftovers preview <plugin>`
 * `wp axle-leftovers export <type> <name>... [--output=]`
 * `wp axle-leftovers trash <type> <name>... [--plugin=<slug>] [--theme=<folder>] [--yes]`
 * `wp axle-leftovers restore <batch-id|item-id>`
@@ -81,6 +84,10 @@ Trashed rows and exports can hold personal data, such as form entries in a plugi
 = Does it delete anything right away? =
 
 No. Trashing renames tables and moves rows and folders. Only purging deletes, after the retention period or when you empty the trash.
+
+= Does it move data when I delete a plugin? =
+
+Only when you choose "Delete and move its data to the trash" on the delete step, or tick the box on the bulk delete page. Delete the plugin only, and nothing moves. Only Certain items move that way; posts and terms stay on the Leftovers screen because they need their names typed.
 
 = What if the owner is wrong? =
 
