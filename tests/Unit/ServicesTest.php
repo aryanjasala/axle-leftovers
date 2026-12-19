@@ -23,7 +23,11 @@ use Brain\Monkey\Functions;
 final class ServicesTest extends LeftoversTestCase {
 
 	public function test_deleted_notice_lists_counts_and_runs_its_filter(): void {
-		Functions\when( 'get_transient' )->justReturn( array( 'acme', 'clean' ) );
+		Functions\when( 'get_transient' )->alias(
+			static function ( $key ) {
+				return 0 === strpos( (string) $key, 'axle_leftovers_deleted_' ) ? array( 'acme', 'clean' ) : false;
+			}
+		);
 		Functions\when( 'delete_transient' )->justReturn( true );
 		$scanner = \Mockery::mock( Scanner::class );
 		$scanner->shouldReceive( 'ensure_fresh' )->once();
