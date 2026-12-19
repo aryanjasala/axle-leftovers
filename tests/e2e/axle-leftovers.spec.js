@@ -99,7 +99,7 @@ test.describe( 'Axle Leftovers', () => {
 		await panel.getByRole( 'button', { name: 'Delete and move its data to the trash' } ).click();
 		await expect.poll( () => seed.tables( 'wp\\_axlt\\_%' ).length, { timeout: 60_000 } ).toBe( 1 );
 		expect( seed.tables( 'wp\\_lm\\_items' ) ).toEqual( [] );
-		expect( seed.query( "SELECT COUNT(DISTINCT batch) FROM wp_axle_leftovers_trash WHERE status = 'trashed'" ) ).toEqual( [ [ '1' ] ] );
+		expect( seed.query( "SELECT COUNT(DISTINCT batch_id) FROM wp_axle_leftovers_trash WHERE status = 'trashed'" ) ).toEqual( [ [ '1' ] ] );
 	} );
 
 	test( 'move everything to the trash, then restore the batch exactly', async ( { page } ) => {
