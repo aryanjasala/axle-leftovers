@@ -61,6 +61,19 @@ final class CoreTest extends LeftoversTestCase {
 		$this->assertFalse( Core::is_shared_library_item( 'cron', 'action_scheduler_run_queue' ) );
 	}
 
+	public function test_the_shared_library_patterns_can_be_filtered(): void {
+		Filters\expectApplied( 'axle_leftovers_shared_library_patterns' )->once()->andReturnUsing(
+			static function ( array $patterns ): array {
+				$patterns['table'] = '/^wp_freemius_/';
+				$patterns['cron']  = '/(/';
+				return $patterns;
+			}
+		);
+
+		$this->assertTrue( Core::is_shared_library_item( 'table', 'wp_freemius_accounts' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'cron', 'anything' ) );
+	}
+
 	public function test_plugin_items_are_not(): void {
 		foreach ( array( array( 'table', 'wp_acme_log' ), array( 'option', 'acme_settings' ), array( 'cron', 'acme_sync' ), array( 'folder', 'acme' ), array( 'postmeta', '_acme' ) ) as $item ) {
 			$this->assertFalse( Core::is_protected( $item[0], $item[1] ), $item[1] );
