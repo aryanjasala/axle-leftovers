@@ -16,6 +16,13 @@ defined( 'ABSPATH' ) || exit;
  * Only `pending` and `failed` actions that no worker holds are touched.
  */
 class ActionStore {
+	/**
+	 * The highest action ID the last copy() wrote, so delete() leaves anything scheduled after it.
+	 *
+	 * @var int
+	 */
+	private int $copied_to = 0;
+
 
 	/**
 	 * Statuses that can be moved to the trash.
@@ -88,8 +95,9 @@ class ActionStore {
 	public function copy( string $hook, string $path, Storage $storage ): ?int {
 		global $wpdb;
 
-		$actions = $wpdb->prefix . 'actionscheduler_actions';
-		$handle  = $storage->open_append( $path );
+		$this->copied_to = 0;
+		$actions         = $wpdb->prefix . 'actionscheduler_actions';
+		$handle          = $storage->open_append( $path );
 		if ( false === $handle ) {
 			return null;
 		}
@@ -114,12 +122,13 @@ class ActionStore {
 			$read = count( $rows );
 		} while ( $read === $batch );
 		$storage->close( $handle );
+		$this->copied_to = $cursor;
 
 		return $count;
 	}
 
 	/**
-	 * Deletes the movable actions of a hook, and their logs, in id ranges.
+	 * Deletes the actions the last copy() exported, and their logs, in id ranges. An action scheduled while the export ran is not in the file, so it stays.
 	 *
 	 * @param string $hook Hook name.
 	 * @return int Actions deleted.
@@ -134,7 +143,7 @@ class ActionStore {
 		$total   = 0;
 		do {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One id range.
-			$ids  = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT action_id FROM %i WHERE hook = %s AND status IN (%s, %s) AND claim_id = 0 ORDER BY action_id LIMIT %d', $actions, $hook, self::STATUSES[0], self::STATUSES[1], $batch ) ) );
+			$ids  = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT action_id FROM %i WHERE hook = %s AND status IN (%s, %s) AND claim_id = 0 AND action_id <= %d ORDER BY action_id LIMIT %d', $actions, $hook, self::STATUSES[0], self::STATUSES[1], $this->copied_to, $batch ) ) );
 			$read = count( $ids );
 			if ( ! $read ) {
 				break;
