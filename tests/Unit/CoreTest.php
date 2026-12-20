@@ -62,7 +62,7 @@ final class CoreTest extends LeftoversTestCase {
 	}
 
 	public function test_the_shared_library_patterns_can_be_filtered(): void {
-		Filters\expectApplied( 'axle_leftovers_shared_library_patterns' )->once()->andReturnUsing(
+		Filters\expectApplied( 'axle_leftovers_shared_library_patterns' )->twice()->andReturnUsing(
 			static function ( array $patterns ): array {
 				$patterns['table'] = '/^wp_freemius_/';
 				$patterns['cron']  = '/(/';
