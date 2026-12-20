@@ -1425,6 +1425,11 @@ final class Page implements Service {
 		$do  = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		$tab = '';
 
+		// The sweep reaches every site, so it is for the network screen and its capability only.
+		if ( 0 === strpos( $do, 'sweep_' ) && ( ! $network || ! current_user_can( Settings::capability( true ) ) ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to manage leftovers.', 'axle-leftovers' ), 403 );
+		}
+
 		$this->network = $network;
 		if ( $network ) {
 			switch_to_blog( get_main_site_id() );
