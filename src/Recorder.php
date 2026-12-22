@@ -476,6 +476,10 @@ class Recorder implements Service {
 		if ( preg_match( '/^_(site_)?transient_timeout_|[0-9a-f]{12,}/i', $name ) || Core::is_protected( $type, $name ) ) {
 			return;
 		}
+		if ( Core::is_shared_library_item( $type, $name ) ) {
+			// A bundled library (Action Scheduler) belongs to whichever plugin loaded its copy first, not to one plugin.
+			return;
+		}
 		if ( '' !== $this->activating ) {
 			// Whatever appears while a plugin activates is that plugin's.
 			$this->ledger->record_seen( $type, $name, Ledger::slug_for( $this->activating ), 'activation' );

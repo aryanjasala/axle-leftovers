@@ -322,10 +322,11 @@ class Trash {
 	 *
 	 * @param string $batch    Batch ID, or ''.
 	 * @param int[]  $item_ids Trash row IDs, when no batch is given.
+	 * @param bool   $force    Skip the Read-Only Mode freeze check. Only uninstall passes true.
 	 * @return array{restored: array<int, array>, failed: array<int, array{id: int, name: string, message: string}>}|WP_Error
 	 */
-	public function restore( string $batch = '', array $item_ids = array() ) {
-		if ( self::frozen() ) {
+	public function restore( string $batch = '', array $item_ids = array(), bool $force = false ) {
+		if ( ! $force && self::frozen() ) {
 			return self::frozen_error();
 		}
 
@@ -478,11 +479,11 @@ class Trash {
 	/**
 	 * Deletes trashed items for good.
 	 *
-	 * @param array $args older_than (days; null for all), batch, due_only (only items past their purge date).
+	 * @param array $args older_than (days; null for all), batch, due_only (only items past their purge date), force (skip the freeze check, for uninstall).
 	 * @return array<int, array>|WP_Error Purged rows.
 	 */
 	public function purge( array $args = array() ) {
-		if ( self::frozen() ) {
+		if ( empty( $args['force'] ) && self::frozen() ) {
 			return self::frozen_error();
 		}
 
