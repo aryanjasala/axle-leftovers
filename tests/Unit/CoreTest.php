@@ -51,7 +51,16 @@ final class CoreTest extends LeftoversTestCase {
 			array( 'folder', '2026' ),
 			array( 'folder', 'axle-leftovers' ),
 			array( 'sitemeta', 'site_admins' ),
+			// Tables moved into the trash are tracked by their trash row.
+			array( 'table', 'wp_axlt_5' ),
 		);
+	}
+
+	public function test_only_numbered_trash_tables_are_protected(): void {
+		$this->assertTrue( Core::matches_pattern( 'table', 'wp_axlt_12' ) );
+		$this->assertFalse( Core::matches_pattern( 'table', 'wp_axlt_notes' ) );
+		$this->assertFalse( Core::matches_pattern( 'table', 'wp_axlt_' ) );
+		$this->assertFalse( Core::matches_pattern( 'option', 'wp_axlt_5' ) );
 	}
 
 	public function test_plugin_items_are_not(): void {

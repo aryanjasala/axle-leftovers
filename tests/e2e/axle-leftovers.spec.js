@@ -96,6 +96,9 @@ test.describe( 'Axle Leftovers', () => {
 		expect( trashed ).toHaveLength( 1 );
 		expect( seed.tables( 'wp\\_lm\\_items' ) ).toEqual( [] );
 		expect( seed.checksum( trashed[ 0 ] ) ).toBe( sum );
+		// The renamed table is tracked by its trash row: a new scan never lists it as a leftover.
+		wp( 'axle-leftovers', 'scan' );
+		expect( wp( 'axle-leftovers', 'list', '--format=csv' ) ).not.toContain( 'axlt_' );
 		expect( seed.query( "SELECT COUNT(*) FROM wp_options WHERE option_name LIKE 'lm\\_%'" ) ).toEqual( [ [ '0' ] ] );
 		expect( wp( 'cron', 'event', 'list', '--fields=hook', '--format=csv' ) ).not.toContain( 'lm_' );
 		expect( seed.query( "SELECT COUNT(*) FROM wp_postmeta WHERE meta_key = '_lm_flag'" ) ).toEqual( [ [ '0' ] ] );
