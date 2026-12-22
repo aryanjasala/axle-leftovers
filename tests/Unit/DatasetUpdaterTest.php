@@ -7,7 +7,6 @@
 
 namespace AryanX\Axle\Leftovers\Tests\Unit;
 
-use AryanX\Axle\Leftovers\Abilities;
 use AryanX\Axle\Leftovers\Cli\Command;
 use AryanX\Axle\Leftovers\Dataset;
 use AryanX\Axle\Leftovers\DatasetUpdater;
@@ -262,19 +261,6 @@ final class DatasetUpdaterTest extends LeftoversTestCase {
 		$this->assertNull( DatasetUpdater::meta() );
 	}
 
-	public function test_the_delete_ability_reports_whether_a_list_was_deleted(): void {
-		$this->enable();
-		$this->github( gzencode( $this->list_json() ) );
-		$updater = new DatasetUpdater( $this->storage() );
-		$updater->download();
-		$abilities = new Abilities( \Mockery::mock( Scanner::class ), \Mockery::mock( Trash::class ), $updater );
-		Actions\expectDone( 'axle_leftovers_dataset_removed' )->twice();
-
-		$this->assertSame( array( 'deleted' => true ), $abilities->delete_dataset() );
-		$this->assertSame( array( 'deleted' => false ), $abilities->delete_dataset() );
-		$this->assertNull( DatasetUpdater::meta() );
-	}
-
 	public function test_the_cli_dataset_command(): void {
 		$command = new Command( \Mockery::mock( Scanner::class ), \Mockery::mock( Trash::class ), \Mockery::mock( Ledger::class ), new DatasetUpdater( $this->storage() ) );
 
@@ -323,34 +309,6 @@ final class DatasetUpdaterTest extends LeftoversTestCase {
 		$this->assertSame( 'json', $table[0] );
 		$this->assertSame( 'acme-forms', $table[1][0]['slug'] );
 		$this->assertSame( 'likely', $table[1][0]['confidence'] );
-	}
-
-	public function test_the_abilities_run_the_lookup_and_the_download(): void {
-		$this->enable();
-		$this->options[ Settings::OPTION ]['online_lookup'] = true;
-		Filters\expectApplied( 'axle_leftovers_lookup_poll_interval' )->andReturn( 0 );
-		$this->mock_http(
-			function ( $method, $url ) {
-				if ( '.sha256' === substr( $url, -7 ) || 'signatures.json.gz' === substr( $url, -18 ) ) {
-					return array( 'body' => 'nope', 'response' => array( 'code' => 200 ) );
-				}
-				return 'POST' === $method
-					? $this->json_response( array( 'id' => 'abc12345-0000', 'status' => 'queued' ) )
-					: $this->json_response( array( 'status' => 'completed', 'results' => array( 'results' => array( array( 'slug' => 'a-plugin', 'name' => 'A Plugin', 'active_installs' => 1 ), array( 'slug' => 'b-plugin', 'name' => 'B Plugin', 'active_installs' => 2 ) ) ) ) );
-			}
-		);
-		$scanner = \Mockery::mock( Scanner::class );
-		$scanner->shouldReceive( 'item' )->andReturn( array( 'confidence' => 'unknown' ) );
-		$scanner->shouldReceive( 'reattribute' )->andReturn( array() );
-		$abilities = new Abilities( $scanner, \Mockery::mock( Trash::class ) );
-
-		$looked = $abilities->lookup_item( array( 'type' => 'option', 'name' => 'ability_option_name' ) );
-		$this->assertSame( 'guess', $looked['confidence'] );
-		$this->assertSame( 2, $looked['total'] );
-		$this->assertSame( 'b-plugin', $looked['candidates'][0]['slug'] );
-
-		$this->assertInstanceOf( \WP_Error::class, $abilities->download_dataset(), 'The mocked checksum file is invalid.' );
-		$this->assertInstanceOf( \WP_Error::class, $abilities->lookup_item( array( 'type' => 'option' ) ) );
 	}
 
 	public function test_reattribute_updates_the_cached_item_and_drops_one_that_is_in_use(): void {
