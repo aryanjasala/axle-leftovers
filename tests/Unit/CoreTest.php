@@ -51,7 +51,36 @@ final class CoreTest extends LeftoversTestCase {
 			array( 'folder', '2026' ),
 			array( 'folder', 'axle-leftovers' ),
 			array( 'sitemeta', 'site_admins' ),
+			// Tables moved into the trash are tracked by their trash row.
+			array( 'table', 'wp_axlt_5' ),
 		);
+	}
+
+	public function test_shared_library_items_are_not_credited_to_one_plugin(): void {
+		$this->assertTrue( Core::is_shared_library_item( 'table', 'wp_actionscheduler_actions' ) );
+		$this->assertTrue( Core::is_shared_library_item( 'option', 'action_scheduler_lock_async-request-runner' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'table', 'wp_acme_actions' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'cron', 'action_scheduler_run_queue' ) );
+	}
+
+	public function test_the_shared_library_patterns_can_be_filtered(): void {
+		Filters\expectApplied( 'axle_leftovers_shared_library_patterns' )->twice()->andReturnUsing(
+			static function ( array $patterns ): array {
+				$patterns['table'] = '/^wp_freemius_/';
+				$patterns['cron']  = '/(/';
+				return $patterns;
+			}
+		);
+
+		$this->assertTrue( Core::is_shared_library_item( 'table', 'wp_freemius_accounts' ) );
+		$this->assertFalse( Core::is_shared_library_item( 'cron', 'anything' ) );
+	}
+
+	public function test_only_numbered_trash_tables_are_protected(): void {
+		$this->assertTrue( Core::matches_pattern( 'table', 'wp_axlt_12' ) );
+		$this->assertFalse( Core::matches_pattern( 'table', 'wp_axlt_notes' ) );
+		$this->assertFalse( Core::matches_pattern( 'table', 'wp_axlt_' ) );
+		$this->assertFalse( Core::matches_pattern( 'option', 'wp_axlt_5' ) );
 	}
 
 	public function test_plugin_items_are_not(): void {
