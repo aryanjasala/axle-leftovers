@@ -4,6 +4,11 @@
 	margin-top: 0;
 }
 
+.alo-notice-body {
+	margin: 0.5em 0;
+	padding: 2px;
+}
+
 .alo-inline-form {
 	display: inline-block;
 	margin: 0;

@@ -1348,7 +1348,8 @@ final class Page implements Service {
 				if ( $item > 0 ) {
 					$this->restore_flash( $this->trash->restore( '', array( $item ) ) );
 				} elseif ( 'purge' === $verb ) {
-					$result = $this->trash->purge( array( 'batch' => $batch ) );
+					// An empty batch would mean "everything": the Empty trash button has its own action.
+					$result = '' === $batch ? new \WP_Error( 'axle_leftovers_no_batch', __( 'Choose a batch to delete.', 'axle-leftovers' ) ) : $this->trash->purge( array( 'batch' => $batch ) );
 					if ( is_wp_error( $result ) ) {
 						$this->set_flash( 'error', $result->get_error_message() );
 					} else {
@@ -1644,7 +1645,7 @@ final class Page implements Service {
 
 		$class = in_array( $flash['type'], array( 'success', 'warning', 'error' ), true ) ? $flash['type'] : 'info';
 		printf(
-			'<div class="notice notice-%1$s alo-notice"%2$s data-alo-tone="%3$s" role="%4$s"><p>%5$s',
+			'<div class="notice notice-%1$s alo-notice"%2$s data-alo-tone="%3$s" role="%4$s"><div class="alo-notice-body">%5$s',
 			esc_attr( $class ),
 			'' !== $flash['event'] ? ' data-alo-event="' . esc_attr( $flash['event'] ) . '" data-alo-payload="' . esc_attr( (string) wp_json_encode( $flash['payload'] ) ) . '"' : '',
 			esc_attr( $class ),
@@ -1660,7 +1661,7 @@ final class Page implements Service {
 		if ( 'reinstalled' === $flash['event'] && ! empty( $flash['payload']['id'] ) ) {
 			$this->undo_form( (string) $flash['payload']['id'] );
 		}
-		echo '</p></div>';
+		echo '</div></div>';
 	}
 
 	/**
