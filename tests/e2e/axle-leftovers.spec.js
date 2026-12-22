@@ -265,33 +265,34 @@ test.describe( 'Axle Leftovers', () => {
 		}
 	} );
 
-	test( 'abilities list, trash, restore and purge over REST with the right annotations', async () => {
+	test( 'abilities only read, and trash, restore and purge stay on REST', async () => {
 		test.skip( ! seed.hasAbilities(), 'The Abilities API arrived in WordPress 6.9.' );
 		seed.makeLeftovers();
 		const client = await appPasswordClient( 'admin', 'e2e-abilities' );
 		try {
-			const meta = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/trash-items' );
-			expect( meta.body.meta.annotations ).toMatchObject( { readonly: false, destructive: true } );
-			const restoreMeta = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/restore-items' );
-			expect( restoreMeta.body.meta.annotations ).toMatchObject( { readonly: false, destructive: false, idempotent: true } );
+			for ( const name of [ 'trash-items', 'restore-items', 'purge-trash', 'rescan', 'lookup-item', 'download-dataset', 'delete-dataset', 'update-settings', 'restore-reinstall', 'undo-reinstall' ] ) {
+				expect( ( await client.call( 'GET', `/wp-abilities/v1/abilities/axle-leftovers/${ name }` ) ).status, name ).toBe( 404 );
+			}
+			const meta = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/list-leftovers' );
+			expect( meta.body.meta.annotations ).toMatchObject( { readonly: true } );
 
 			const list = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/list-leftovers/run?input[plugin]=leftover-maker' );
 			expect( list.status ).toBe( 200 );
 			expect( list.body.map( ( item ) => item.id ).sort() ).toEqual( [ ...MAKER_ITEMS ].sort() );
 
-			const trashed = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/trash-items/run', { input: { items: [ { type: 'option', name: 'lm_cache' } ] } } );
+			const trashed = await client.call( 'POST', '/axle-leftovers/v1/trash', { items: [ { type: 'option', name: 'lm_cache' } ] } );
 			expect( trashed.status ).toBe( 200 );
 			expect( seed.succeeds( 'option', 'get', 'lm_cache' ) ).toBe( false );
 
 			const trash = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/list-trash/run' );
 			expect( trash.body.map( ( row ) => row.name ) ).toEqual( [ 'lm_cache' ] );
 
-			const restored = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/restore-items/run', { input: { batch: trashed.body.batch } } );
+			const restored = await client.call( 'POST', '/axle-leftovers/v1/restore', { batch: trashed.body.batch } );
 			expect( restored.status ).toBe( 200 );
 			expect( seed.query( "SELECT autoload FROM wp_options WHERE option_name = 'lm_cache'" ) ).toEqual( [ [ 'on' ] ] );
 
-			await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/trash-items/run', { input: { items: [ { type: 'cron', name: 'lm_cleanup' } ] } } );
-			const purged = await client.call( 'DELETE', '/wp-abilities/v1/abilities/axle-leftovers/purge-trash/run?input[older_than]=0' );
+			await client.call( 'POST', '/axle-leftovers/v1/trash', { items: [ { type: 'cron', name: 'lm_cleanup' } ] } );
+			const purged = await client.call( 'DELETE', '/axle-leftovers/v1/trash?older_than=0' );
 			expect( purged.status ).toBe( 200 );
 			expect( purged.body.purged.map( ( row ) => row.name ) ).toEqual( [ 'lm_cleanup' ] );
 			expect( seed.query( "SELECT status FROM wp_axle_leftovers_trash WHERE name = 'lm_cleanup'" ) ).toEqual( [ [ 'purged' ] ] );

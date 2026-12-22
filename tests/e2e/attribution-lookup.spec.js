@@ -235,29 +235,6 @@ test.describe( 'Online lookup and the full list', () => {
 		expect( wp( 'axle-leftovers', 'dataset', 'status' ) ).toContain( 'Full list: not downloaded.' );
 	} );
 
-	test( 'the abilities look an item up and download the list, with the right annotations', async () => {
-		test.skip( ! seed.hasAbilities(), 'The Abilities API arrived in WordPress 6.9.' );
-		seed.makeLookupItems();
-		const client = await appPasswordClient( 'admin', 'e2e-lookup' );
-		try {
-			for ( const name of [ 'lookup-item', 'download-dataset' ] ) {
-				const meta = await client.call( 'GET', `/wp-abilities/v1/abilities/axle-leftovers/${ name }` );
-				expect( meta.body.meta.annotations ).toMatchObject( { readonly: false, destructive: false, idempotent: true } );
-			}
-
-			const looked = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/lookup-item/run', { input: { type: 'option', name: 'lmx_unique_setting' } } );
-			expect( looked.status ).toBe( 200 );
-			expect( looked.body ).toMatchObject( { confidence: 'likely', total: 1 } );
-			expect( looked.body.candidates[ 0 ].slug ).toBe( 'acme-widgets' );
-
-			const downloaded = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/download-dataset/run', { input: {} } );
-			expect( downloaded.status ).toBe( 200 );
-			expect( downloaded.body ).toMatchObject( { built: '2026-10-01', count: 3 } );
-		} finally {
-			await client.dispose();
-		}
-	} );
-
 	test( 'the endpoint and the disable filters', async () => {
 		seed.makeLookupItems();
 		wpEval( 'wp_mkdir_p( WPMU_PLUGIN_DIR ); file_put_contents( WPMU_PLUGIN_DIR . "/alo-e2e-off.php", "<?php add_filter( \'axle_leftovers_lookup_enabled\', \'__return_false\' ); add_filter( \'axle_leftovers_dataset_download_enabled\', \'__return_false\' );" );' );

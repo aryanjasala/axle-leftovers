@@ -155,7 +155,7 @@ test.describe( 'Content of unregistered post types and taxonomies', () => {
 		expect( seed.query( "SELECT COUNT(*) FROM wp_axle_leftovers_trash WHERE status = 'restored'" ) ).toEqual( [ [ '2' ] ] );
 	} );
 
-	test( 'WP-CLI trashes and restores the same way, and content always needs the name typed through REST and abilities', async () => {
+	test( 'WP-CLI trashes and restores the same way, and content always needs the name typed through REST', async () => {
 		const ids = seed.makeEventLeftovers();
 		seed.fastForwardObserver();
 		const before = contentState( ids );
@@ -180,7 +180,7 @@ test.describe( 'Content of unregistered post types and taxonomies', () => {
 				expect( read.body.summary.sample.map( ( row ) => row.title ) ).toEqual( [ 'Jazz', 'Rock' ] );
 				const watching = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/get-observation/run' );
 				expect( watching.body.days ).toBe( 7 );
-				const typed = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/trash-items/run', { input: { items: [ { type: 'taxonomy', name: 'le_genre' } ] } } );
+				const typed = await client.call( 'POST', '/axle-leftovers/v1/trash', { items: [ { type: 'taxonomy', name: 'le_genre' } ] } );
 				expect( typed.status ).toBe( 409 );
 			}
 		} finally {

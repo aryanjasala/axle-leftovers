@@ -171,18 +171,16 @@ test.describe( 'Leftovers screen behaviour', () => {
 		expect( wpEval( 'echo get_option( "axle_leftovers_settings" )["retention_days"];' ) ).toBe( '14' );
 	} );
 
-	test( 'the settings abilities read and change settings with the right annotations', async () => {
+	test( 'the settings ability reads the settings and nothing writes through abilities', async () => {
 		test.skip( ! seed.hasAbilities(), 'The Abilities API arrived in WordPress 6.9.' );
 		const { appPasswordClient } = require( './utils' );
 		const client = await appPasswordClient( 'admin', 'e2e-settings' );
 		try {
-			const meta = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/update-settings' );
-			expect( meta.body.meta.annotations ).toMatchObject( { readonly: false, destructive: false, idempotent: true } );
-			const changed = await client.call( 'POST', '/wp-abilities/v1/abilities/axle-leftovers/update-settings/run', { input: { retention_days: 21 } } );
-			expect( changed.status ).toBe( 200 );
-			expect( changed.body.retention_days ).toBe( 21 );
+			const meta = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/get-settings' );
+			expect( meta.body.meta.annotations ).toMatchObject( { readonly: true } );
 			const read = await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/get-settings/run' );
-			expect( read.body ).toMatchObject( { retention_days: 21, online_lookup: false } );
+			expect( read.body ).toMatchObject( { online_lookup: false } );
+			expect( ( await client.call( 'GET', '/wp-abilities/v1/abilities/axle-leftovers/update-settings' ) ).status ).toBe( 404 );
 		} finally {
 			await client.dispose();
 		}
