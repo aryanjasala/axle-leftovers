@@ -1729,7 +1729,7 @@ final class Page implements Service {
 		$id = isset( $_GET['id'] ) ? absint( $_GET['id'] ) : 0;
 		check_admin_referer( 'axle_leftovers_download_' . $id );
 		$row = $this->trash->rows_by_ids( array( $id ) )[0] ?? null;
-		if ( ! $row || ! current_user_can( Settings::capability( 'network' === $row['scope'] ) ) ) {
+		if ( ! $row || ! current_user_can( Settings::capability( 'network' === $row['scope'] ) ) || ! Settings::user_can_item( (string) $row['item_type'], (string) $row['scope'] ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to download this export.', 'axle-leftovers' ), 403 );
 		}
 

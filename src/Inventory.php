@@ -155,8 +155,8 @@ class Inventory {
 				foreach ( (array) $events as $event ) {
 					$out[ (string) $hook ][] = array(
 						'timestamp' => (int) $timestamp,
-						'args'      => isset( $event['args'] ) && is_array( $event['args'] ) ? $event['args'] : array(),
-						'schedule'  => $event['schedule'] ?? false,
+						'args'      => $event['args'],
+						'schedule'  => $event['schedule'],
 						'interval'  => (int) ( $event['interval'] ?? 0 ),
 					);
 				}
