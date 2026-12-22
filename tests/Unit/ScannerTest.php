@@ -133,4 +133,24 @@ final class ScannerTest extends LeftoversTestCase {
 		unlink( $dir . '/uses.php' );
 		rmdir( $dir );
 	}
+
+	public function test_the_scan_leaves_installed_owners_and_unowned_transients_out_of_its_state(): void {
+		$attribution = \Mockery::mock( Attribution::class );
+		$attribution->shouldReceive( 'attribute' )->with( 'option', 'live_settings' )->once()->andReturn( array( 'owner' => 'live', 'in_use' => true ) );
+		$attribution->shouldReceive( 'attribute' )->with( 'option', 'gone_settings' )->once()->andReturn( array( 'owner' => 'gone', 'in_use' => false ) );
+		$attribution->shouldReceive( 'attribute' )->with( 'option', '_transient_mystery' )->once()->andReturn( array( 'owner' => '', 'in_use' => false ) );
+		$attribution->shouldReceive( 'attribute' )->with( 'option', '_transient_gone_feed' )->once()->andReturn( array( 'owner' => 'gone', 'in_use' => false ) );
+		Filters\expectApplied( 'axle_leftovers_list_unowned_transients' )->once()->with( false, '_transient_mystery' )->andReturn( false );
+
+		$scanner = new Scanner( \Mockery::mock( Ledger::class ), \Mockery::mock( Inventory::class ), $attribution, \Mockery::mock( References::class ), \Mockery::mock( Recorder::class ) );
+		$drop    = new \ReflectionMethod( $scanner, 'drop_while_scanning' );
+		$drop->setAccessible( true );
+
+		$this->assertTrue( $drop->invoke( $scanner, 'option', 'live_settings' ) );
+		$this->assertFalse( $drop->invoke( $scanner, 'option', 'gone_settings' ) );
+		$this->assertTrue( $drop->invoke( $scanner, 'option', '_transient_mystery' ) );
+		$this->assertFalse( $drop->invoke( $scanner, 'option', '_transient_gone_feed' ) );
+		// Settled names are not attributed twice.
+		$this->assertTrue( $drop->invoke( $scanner, 'option', 'live_settings' ) );
+	}
 }

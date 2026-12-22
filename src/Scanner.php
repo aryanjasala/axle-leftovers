@@ -68,6 +68,13 @@ class Scanner {
 	private Recorder $recorder;
 
 	/**
+	 * Names settled this request: true when the scan state can leave them out.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $dropped = array();
+
+	/**
 	 * Sets up the scanner.
 	 *
 	 * @param Ledger      $ledger      Ledger.
@@ -176,6 +183,7 @@ class Scanner {
 			'rescan_signatures' => $rescan_signatures,
 		);
 		self::save( $state );
+		$this->dropped = array();
 		$this->attribution->flush();
 
 		/**
@@ -608,7 +616,7 @@ class Scanner {
 				foreach ( $rows as $row ) {
 					$state['cursor'] = (int) $row['option_id'];
 					$name            = (string) $row['option_name'];
-					if ( preg_match( '/^_(site_)?transient_timeout_/', $name ) || Core::is_protected( 'option', $name ) ) {
+					if ( preg_match( '/^_(site_)?transient_timeout_/', $name ) || Core::is_protected( 'option', $name ) || $this->drop_while_scanning( 'option', $name ) ) {
 						continue;
 					}
 					$raw['option'][ $name ] = array(
@@ -705,7 +713,7 @@ class Scanner {
 				$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT meta_key, LENGTH(meta_value) AS bytes FROM %i WHERE site_id = %d', $wpdb->sitemeta, get_current_network_id() ), ARRAY_A );
 				foreach ( $rows as $row ) {
 					$name = (string) $row['meta_key'];
-					if ( ! preg_match( '/^_site_transient_timeout_/', $name ) && ! Core::is_protected( 'sitemeta', $name ) ) {
+					if ( ! preg_match( '/^_site_transient_timeout_/', $name ) && ! Core::is_protected( 'sitemeta', $name ) && ! $this->drop_while_scanning( 'sitemeta', $name ) ) {
 						$raw['sitemeta'][ $name ] = array(
 							'rows'  => 1,
 							'bytes' => (int) $row['bytes'],
@@ -716,6 +724,36 @@ class Scanner {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether a name can leave the working state now. The scan state is saved after every step, so
+	 * what an installed plugin owns, and transients nobody owns, never go in: only candidates do.
+	 *
+	 * @param string $type Item type.
+	 * @param string $name Name.
+	 * @return bool
+	 */
+	private function drop_while_scanning( string $type, string $name ): bool {
+		$key = $type . ':' . $name;
+		if ( isset( $this->dropped[ $key ] ) ) {
+			return $this->dropped[ $key ];
+		}
+
+		$who  = $this->attribution->attribute( $type, $name );
+		$drop = (bool) $who['in_use'];
+		if ( ! $drop && preg_match( '/^_(site_)?transient_/', $name ) ) {
+			/**
+			 * Filters whether transients with no known owner are listed. They expire on their own, and on big sites they fill the scan state.
+			 *
+			 * @param bool   $list Whether to list them. Default false.
+			 * @param string $name Transient option name.
+			 */
+			$drop = '' === (string) $who['owner'] && ! (bool) apply_filters( 'axle_leftovers_list_unowned_transients', false, $name );
+		}
+		$this->dropped[ $key ] = $drop;
+
+		return $drop;
 	}
 
 	/**
@@ -739,7 +777,7 @@ class Scanner {
 
 		foreach ( $rows as $row ) {
 			$key = (string) $row['meta_key'];
-			if ( '' === $key || Core::is_protected( $type, $key ) ) {
+			if ( '' === $key || Core::is_protected( $type, $key ) || ( ! isset( $state['raw'][ $type ][ $key ] ) && $this->drop_while_scanning( $type, $key ) ) ) {
 				continue;
 			}
 			if ( ! isset( $state['raw'][ $type ][ $key ] ) ) {

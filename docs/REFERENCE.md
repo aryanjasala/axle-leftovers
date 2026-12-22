@@ -118,6 +118,7 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_keep_exports` | `bool $keep` | false, from Settings |
 | `axle_leftovers_retention_days` | `int $days` | 30 (1 to 3650), from Settings |
 | `axle_leftovers_reference_check_paths` | `string[] $paths` | active plugins, theme, mu-plugins, drop-ins |
+| `axle_leftovers_list_unowned_transients` | `bool $list, string $name` | false: transients nobody owns are left out of the scan, because they expire on their own and fill the scan state on big sites |
 | `axle_leftovers_can_trash` | `bool\|WP_Error $allowed, array $item` | true; runs after the safety checks, which still apply |
 | `axle_leftovers_require_typed_confirmation` | `bool $required, string $confidence` | true for guess and unknown (cannot be turned off for those); posts and terms always need it, whatever this returns |
 | `axle_leftovers_uninstall_trash_policy` | `string $policy` | `purge`, or `restore` |

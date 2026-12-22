@@ -233,6 +233,11 @@ final class Core {
 			}
 		}
 
+		// Tables renamed into the trash are tracked by their trash row, never a leftover themselves.
+		if ( 'table' === $type && preg_match( '/^' . preg_quote( (string) $wpdb->prefix, '/' ) . 'axlt_\d+$/', $name ) ) {
+			return true;
+		}
+
 		foreach ( $patterns as $pattern ) {
 			if ( preg_match( $pattern, $name ) ) {
 				return true;
