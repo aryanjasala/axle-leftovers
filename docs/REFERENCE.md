@@ -7,6 +7,7 @@
 | `table` | Full table name, with the prefix | SQL export (up to 200 MB), then `RENAME TABLE` to `{prefix}axlt_<id>` | Renamed back; refused when the name is taken |
 | `option` | Option name; transients as `_transient_<name>` | Row exported (with a transient's timeout row), then deleted | Re-inserted with the same value and autoload |
 | `cron` | Hook | Every event (time, arguments, schedule, interval) exported, then unscheduled | Rescheduled; a past next run becomes now plus the interval |
+| `asaction` | Hook of Action Scheduler actions that are pending or failed, not claimed by a worker, and that no code handles | Actions, their log lines and group names exported to JSON lines in id ranges, then deleted. Finished actions stay | Re-inserted with their original IDs; refused when any ID exists again. Never listed while the hook has a callback or its owner is installed |
 | `postmeta`, `usermeta`, `termmeta`, `commentmeta` | Meta key | Rows copied to a JSON-lines export in batches of 1,000, then deleted in batches | Re-inserted in batches with their original IDs; refused when rows with the key exist again |
 | `folder` | Top-level uploads folder | File list exported, folder renamed into `uploads/axle-leftovers/trash/<id>/` | Moved back |
 | `role` | Role | Definition exported, role removed; refused while users have it | Re-added |
@@ -99,6 +100,7 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_content_health_threshold` | `int $rows` | 1: posts and terms of unregistered types that make the Site Health test recommended |
 | `axle_leftovers_owner` | `array $result, string $type, string $name` | owner, owner_name, confidence, evidence, in_use, in_use_by |
 | `axle_leftovers_confidence_levels` | `array $levels` | certain, likely, guess, unknown labels |
+| `axle_leftovers_shared_library_patterns` | `array $patterns` | type => regular expression: items of libraries many plugins bundle (Action Scheduler tables and options by default) that the runtime recorder never credits to one plugin |
 | `axle_leftovers_signature` | `array $signature, string $slug, string $version` | names the plugin's or theme's code uses (`$slug` is `theme:<folder>` for a theme) |
 | `axle_leftovers_dataset` | `array $plugins` | the bundled list merged with the downloaded full list |
 | `axle_leftovers_lookup_enabled` | `bool $enabled` | true; the setting must be on too, so a filter can only turn the lookup off |
@@ -115,10 +117,14 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_dataset_max_bytes` | `int $bytes` | 15 MB (100 KB to 100 MB) |
 | `axle_leftovers_scan_batch_size` | `int $rows` | 20000 (100 to 1000000) |
 | `axle_leftovers_meta_batch_size` | `int $rows` | 1000 (10 to 10000) |
+| `axle_leftovers_action_batch_size` | `int $rows` | 500 (50 to 5000), Action Scheduler actions copied, deleted or restored per query |
+| `axle_leftovers_delete_preview` | `array $preview, string $plugin` | The preview shown before a plugin is deleted: slug, counts, bytes, total, items |
+| `axle_leftovers_delete_trash_confidences` | `string[] $levels, string $slug` | `certain`: what a delete with "move its data to the trash" moves without asking again |
 | `axle_leftovers_export_max_bytes` | `int $bytes` | 200 MB, from Settings |
 | `axle_leftovers_keep_exports` | `bool $keep` | false, from Settings |
 | `axle_leftovers_retention_days` | `int $days` | 30 (1 to 3650), from Settings |
 | `axle_leftovers_reference_check_paths` | `string[] $paths` | active plugins, theme, mu-plugins, drop-ins |
+| `axle_leftovers_list_unowned_transients` | `bool $list, string $name` | false: transients nobody owns are left out of the scan, because they expire on their own and fill the scan state on big sites |
 | `axle_leftovers_can_trash` | `bool\|WP_Error $allowed, array $item` | true; runs after the safety checks, which still apply |
 | `axle_leftovers_require_typed_confirmation` | `bool $required, string $confidence` | true for guess and unknown (cannot be turned off for those); posts and terms always need it, whatever this returns |
 | `axle_leftovers_uninstall_trash_policy` | `string $policy` | `purge`, or `restore` |
@@ -150,6 +156,8 @@ add_filter( 'axle_leftovers_can_trash', function ( $allowed, $item ) {
 | `axle_leftovers_network_before_trash` | `string $owner, int[] $ids` |
 | `axle_leftovers_network_trashed` | `string $owner, array $results` (per site: status, batch, count, message) |
 | `axle_leftovers_network_restored` | `string $owner, array $results` |
+| `axle_leftovers_delete_planned` | `string $slug, int $user` (a plugin is being deleted with the choice to move its data to the trash) |
+| `axle_leftovers_delete_trashed` | `string $slug, string $batch, int $count` (that data was moved) |
 | `axle_leftovers_plugin_recorded` | `array $entry, bool $is_new` |
 | `axle_leftovers_plugin_removed` | `array $entry, string $how` (admin, cli, outside); also for themes, with `theme:<folder>` as the slug |
 | `axle_leftovers_theme_switched` | `string $new, string $old` (theme folders) |
@@ -226,7 +234,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 
 ## REST
 
-`axle-leftovers/v1`: `GET /items` (`plugin`, `theme`, `kind`, `type`, `confidence`), `GET /trash`, `POST /trash` (`items`, `confirm_names`), `DELETE /trash` (`older_than`, `batch`), `POST /restore` (`batch`, `items`), `POST /scan`, `GET /content` (`type`, `name`: one post type or taxonomy item with its summary), `GET /reinstall` (`plugin`), `POST /reinstall/restore` (`plugin`, `items`), `POST /reinstall/undo` (`id`), `GET /observation`, `GET /notice`. Same capability.
+`axle-leftovers/v1`: `GET /items` (`plugin`, `theme`, `kind`, `type`, `confidence`), `GET /trash`, `POST /trash` (`items`, `confirm_names`), `DELETE /trash` (`older_than`, `batch`), `POST /restore` (`batch`, `items`), `POST /scan`, `GET /content` (`type`, `name`: one post type or taxonomy item with its summary), `GET /preview` (`plugins[]`: what installed plugins wrote, before a delete; needs `delete_plugins` too), `GET /reinstall` (`plugin`), `POST /reinstall/restore` (`plugin`, `items`), `POST /reinstall/undo` (`id`), `GET /observation`, `GET /notice`. Same capability.
 
 ## WP-CLI
 
@@ -236,6 +244,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 | `wp axle-leftovers show <type> <name> [--format=]` | One item with its evidence |
 | `wp axle-leftovers observe [<type> <name>] [--format=]` | Which kinds of request were watched, since when, and when the first unregistered type can be listed; with a type and a name, where that one stands (registered, recent, watching, unregistered) |
 | `wp axle-leftovers scan [--rescan-signatures]` | Scan now |
+| `wp axle-leftovers preview <plugin> [--format=]` | What an installed plugin wrote that still exists, before it is deleted |
 | `wp axle-leftovers export <type> <name>... [--output=]` | Export without trashing |
 | `wp axle-leftovers trash <type> <name>... [--plugin=<slug>] [--theme=<folder>] [--yes]` | Move to the trash; typed names confirm Guess and Unknown items; `--theme=` moves everything a deleted theme left |
 | `wp axle-leftovers network scan\|list\|trash <owner>\|restore <owner> [--sites=] [--yes] [--format=]` | Multisite: scan every site, list what each owner left and where, move it to every site's trash, put it back |

@@ -20,7 +20,7 @@ class Scanner {
 
 	public const OPTION = 'axle_leftovers_scan';
 
-	public const STEPS = array( 'plugins', 'themes', 'table', 'option', 'cron', 'postmeta', 'usermeta', 'termmeta', 'commentmeta', 'folder', 'template', 'globalstyles', 'customcss', 'posttype', 'taxonomy', 'role', 'cap', 'sitemeta', 'finish' );
+	public const STEPS = array( 'plugins', 'themes', 'table', 'option', 'cron', 'asaction', 'postmeta', 'usermeta', 'termmeta', 'commentmeta', 'folder', 'template', 'globalstyles', 'customcss', 'posttype', 'taxonomy', 'role', 'cap', 'sitemeta', 'finish' );
 
 	/**
 	 * Most items listed per type, so a site with thousands of stray transients stays usable.
@@ -66,6 +66,13 @@ class Scanner {
 	 * @var Recorder
 	 */
 	private Recorder $recorder;
+
+	/**
+	 * Names settled this request: true when the scan state can leave them out.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $dropped = array();
 
 	/**
 	 * Sets up the scanner.
@@ -176,6 +183,7 @@ class Scanner {
 			'rescan_signatures' => $rescan_signatures,
 		);
 		self::save( $state );
+		$this->dropped = array();
 		$this->attribution->flush();
 
 		/**
@@ -415,7 +423,7 @@ class Scanner {
 			$type   = (string) $item['type'];
 			$counts = $group['counts'];
 			// Theme content is one item per theme, and a post type or taxonomy is one item for all its rows; the count that matters is the posts or terms.
-			$counts[ $type ]          = ( $counts[ $type ] ?? 0 ) + ( Themes::is_content_type( $type ) || Content::is_content_type( $type ) ? max( 1, (int) $item['rows'] ) : 1 );
+			$counts[ $type ]          = ( $counts[ $type ] ?? 0 ) + ( Themes::is_content_type( $type ) || Content::is_content_type( $type ) || 'asaction' === $type ? max( 1, (int) $item['rows'] ) : 1 );
 			$group['counts']          = $counts;
 			$group['items'][]         = $item;
 			$group['bytes']          += (int) $item['bytes'];
@@ -593,7 +601,8 @@ class Scanner {
 		switch ( $type ) {
 			case 'table':
 				foreach ( $this->inventory->tables() as $table ) {
-					if ( ! Core::is_protected( 'table', $table ) ) {
+					// A loaded Action Scheduler is in use, whichever plugin bundles it.
+					if ( ! Core::is_protected( 'table', $table ) && ! ( function_exists( 'as_has_scheduled_action' ) && Core::is_shared_library_item( 'table', $table ) ) ) {
 						$raw['table'][ $table ] = array();
 					}
 				}
@@ -607,7 +616,7 @@ class Scanner {
 				foreach ( $rows as $row ) {
 					$state['cursor'] = (int) $row['option_id'];
 					$name            = (string) $row['option_name'];
-					if ( preg_match( '/^_(site_)?transient_timeout_/', $name ) || Core::is_protected( 'option', $name ) ) {
+					if ( preg_match( '/^_(site_)?transient_timeout_/', $name ) || Core::is_protected( 'option', $name ) || $this->drop_while_scanning( 'option', $name ) ) {
 						continue;
 					}
 					$raw['option'][ $name ] = array(
@@ -622,6 +631,18 @@ class Scanner {
 				foreach ( $this->inventory->cron_events() as $hook => $events ) {
 					if ( ! Core::is_protected( 'cron', $hook ) && ! has_action( $hook ) ) {
 						$raw['cron'][ $hook ] = array( 'rows' => count( $events ) );
+					}
+				}
+				return true;
+
+			case 'asaction':
+				// Pending and failed Action Scheduler actions whose hook nothing handles. One grouped query, then a callback check per hook.
+				foreach ( ( new ActionStore() )->hooks() as $hook => $stats ) {
+					if ( ! Core::is_protected( 'asaction', (string) $hook ) && ! has_action( (string) $hook ) ) {
+						$raw['asaction'][ (string) $hook ] = array(
+							'rows'  => $stats['rows'],
+							'bytes' => $stats['bytes'],
+						);
 					}
 				}
 				return true;
@@ -704,7 +725,7 @@ class Scanner {
 				$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT meta_key, LENGTH(meta_value) AS bytes FROM %i WHERE site_id = %d', $wpdb->sitemeta, get_current_network_id() ), ARRAY_A );
 				foreach ( $rows as $row ) {
 					$name = (string) $row['meta_key'];
-					if ( ! preg_match( '/^_site_transient_timeout_/', $name ) && ! Core::is_protected( 'sitemeta', $name ) ) {
+					if ( ! preg_match( '/^_site_transient_timeout_/', $name ) && ! Core::is_protected( 'sitemeta', $name ) && ! $this->drop_while_scanning( 'sitemeta', $name ) ) {
 						$raw['sitemeta'][ $name ] = array(
 							'rows'  => 1,
 							'bytes' => (int) $row['bytes'],
@@ -715,6 +736,36 @@ class Scanner {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Whether a name can leave the working state now. The scan state is saved after every step, so
+	 * what an installed plugin owns, and transients nobody owns, never go in: only candidates do.
+	 *
+	 * @param string $type Item type.
+	 * @param string $name Name.
+	 * @return bool
+	 */
+	private function drop_while_scanning( string $type, string $name ): bool {
+		$key = $type . ':' . $name;
+		if ( isset( $this->dropped[ $key ] ) ) {
+			return $this->dropped[ $key ];
+		}
+
+		$who  = $this->attribution->attribute( $type, $name );
+		$drop = (bool) $who['in_use'];
+		if ( ! $drop && preg_match( '/^_(site_)?transient_/', $name ) ) {
+			/**
+			 * Filters whether transients with no known owner are listed. They expire on their own, and on big sites they fill the scan state.
+			 *
+			 * @param bool   $list Whether to list them. Default false.
+			 * @param string $name Transient option name.
+			 */
+			$drop = '' === (string) $who['owner'] && ! (bool) apply_filters( 'axle_leftovers_list_unowned_transients', false, $name );
+		}
+		$this->dropped[ $key ] = $drop;
+
+		return $drop;
 	}
 
 	/**
@@ -738,7 +789,7 @@ class Scanner {
 
 		foreach ( $rows as $row ) {
 			$key = (string) $row['meta_key'];
-			if ( '' === $key || Core::is_protected( $type, $key ) ) {
+			if ( '' === $key || Core::is_protected( $type, $key ) || ( ! isset( $state['raw'][ $type ][ $key ] ) && $this->drop_while_scanning( $type, $key ) ) ) {
 				continue;
 			}
 			if ( ! isset( $state['raw'][ $type ][ $key ] ) ) {

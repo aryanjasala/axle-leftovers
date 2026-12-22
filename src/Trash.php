@@ -143,6 +143,11 @@ class Trash {
 				$fail( 'protected', Messages::get( 'protected', $name ) );
 				continue;
 			}
+			if ( 'asaction' === $type && has_action( $name ) ) {
+				// Something handles this hook now: its actions are live work.
+				$fail( 'registered', Messages::get( 'registered', $name ) );
+				continue;
+			}
 			$item = $this->scanner->item( $type, $name, false );
 			if ( ! $item ) {
 				$fail( 'not_listed', Messages::get( 'not_listed', $name ) );
@@ -322,10 +327,11 @@ class Trash {
 	 *
 	 * @param string $batch    Batch ID, or ''.
 	 * @param int[]  $item_ids Trash row IDs, when no batch is given.
+	 * @param bool   $force    Skip the Read-Only Mode freeze check. Only uninstall passes true.
 	 * @return array{restored: array<int, array>, failed: array<int, array{id: int, name: string, message: string}>}|WP_Error
 	 */
-	public function restore( string $batch = '', array $item_ids = array() ) {
-		if ( self::frozen() ) {
+	public function restore( string $batch = '', array $item_ids = array(), bool $force = false ) {
+		if ( ! $force && self::frozen() ) {
 			return self::frozen_error();
 		}
 
@@ -478,11 +484,11 @@ class Trash {
 	/**
 	 * Deletes trashed items for good.
 	 *
-	 * @param array $args older_than (days; null for all), batch, due_only (only items past their purge date).
+	 * @param array $args older_than (days; null for all), batch, due_only (only items past their purge date), force (skip the freeze check, for uninstall).
 	 * @return array<int, array>|WP_Error Purged rows.
 	 */
 	public function purge( array $args = array() ) {
-		if ( self::frozen() ) {
+		if ( empty( $args['force'] ) && self::frozen() ) {
 			return self::frozen_error();
 		}
 
@@ -672,6 +678,8 @@ class Trash {
 				return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT meta_id FROM %i WHERE meta_key = %s AND site_id = %d', $wpdb->sitemeta, $name, get_current_network_id() ) );
 			case 'cron':
 				return isset( $this->inventory->cron_events()[ $name ] );
+			case 'asaction':
+				return ( new ActionStore() )->count( $name ) > 0;
 			case 'postmeta':
 			case 'usermeta':
 			case 'termmeta':
@@ -749,6 +757,9 @@ class Trash {
 				break;
 			case 'cron':
 				$result = $this->trash_cron( $name, $file . '.json' );
+				break;
+			case 'asaction':
+				$result = $this->trash_actions( $name, $file . '.jsonl' );
 				break;
 			case 'postmeta':
 			case 'usermeta':
@@ -861,16 +872,40 @@ class Trash {
 		}
 
 		$this->storage->write( $handle, '-- Axle Leftovers export of ' . $name . ', ' . gmdate( 'Y-m-d H:i:s' ) . " UTC\n\n" . $create[1] . ";\n\n" );
-		$offset = 0;
+		// Keyset paging on a single column primary key keeps the pages stable while a plugin writes to the table. Others page in column order.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the key layout of a leftover table for its export.
+		$keys    = (array) $wpdb->get_results( $wpdb->prepare( 'SHOW KEYS FROM %i WHERE Key_name = %s', $name, 'PRIMARY' ), ARRAY_A );
+		$key     = 1 === count( $keys ) ? (string) $keys[0]['Column_name'] : '';
+		$last    = null;
+		$offset  = 0;
+		$columns = 0;
 		do {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
-			$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i LIMIT %d OFFSET %d', $name, 500, $offset ), ARRAY_A );
+			if ( '' !== $key ) {
+				if ( null === $last ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
+					$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY %i ASC LIMIT %d', $name, $key, 500 ), ARRAY_A );
+				} else {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
+					$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE %i > %s ORDER BY %i ASC LIMIT %d', $name, $key, $last, $key, 500 ), ARRAY_A );
+				}
+			} else {
+				if ( 0 === $columns ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Counts the columns of a leftover table for its export.
+					$columns = max( 1, count( (array) $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $name ), ARRAY_A ) ) );
+				}
+				$order = implode( ', ', range( 1, $columns ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Paged export of a leftover table; the order list is built from integers.
+				$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY ' . $order . ' LIMIT %d OFFSET %d', $name, 500, $offset ), ARRAY_A );
+			}
 			foreach ( $rows as $row ) {
 				$values = array();
 				foreach ( $row as $value ) {
 					$values[] = null === $value ? 'NULL' : "'" . $wpdb->remove_placeholder_escape( esc_sql( (string) $value ) ) . "'";
 				}
 				$this->storage->write( $handle, 'INSERT INTO `' . $name . '` VALUES (' . implode( ', ', $values ) . ");\n" );
+			}
+			if ( $rows && '' !== $key ) {
+				$last = (string) end( $rows )[ $key ];
 			}
 			$offset += 500;
 			$read    = count( $rows );
@@ -972,6 +1007,34 @@ class Trash {
 		return array(
 			'payload'  => $payload,
 			'location' => '',
+			'export'   => $file,
+		);
+	}
+
+	/**
+	 * Action Scheduler actions of one hook: copied with their logs to a JSON-lines export, then deleted in id ranges.
+	 *
+	 * @param string $hook Hook name.
+	 * @param string $file Export path; also what restore reads.
+	 * @return array|WP_Error
+	 */
+	private function trash_actions( string $hook, string $file ) {
+		$store  = new ActionStore();
+		$copied = $store->copy( $hook, $this->storage->dir( 'exports' ) . '/' . substr( $file, 8 ), $this->storage );
+		if ( null === $copied ) {
+			return new WP_Error( 'axle_leftovers_export', Messages::get( 'export_failed', $hook ) );
+		}
+		if ( $copied < 1 ) {
+			return new WP_Error( 'axle_leftovers_missing', Messages::get( 'missing', $hook ) );
+		}
+		$store->delete( $hook );
+
+		return array(
+			'payload'  => array(
+				'rows' => $copied,
+				'file' => $file,
+			),
+			'location' => $file,
 			'export'   => $file,
 		);
 	}
@@ -1804,6 +1867,12 @@ class Trash {
 						'events' => $this->inventory->cron_events()[ $name ] ?? array(),
 					);
 					break;
+				case 'asaction':
+					if ( null === ( new ActionStore() )->copy( $name, $base . '.jsonl', $this->storage ) ) {
+						return new WP_Error( 'axle_leftovers_export', Messages::get( 'export_failed', $name ) );
+					}
+					$files[] = $base . '.jsonl';
+					continue 2;
 				case 'role':
 					$data = array( 'role' => $name ) + ( $this->inventory->roles()[ $name ] ?? array() );
 					break;
@@ -2051,6 +2120,9 @@ class Trash {
 				}
 				$this->storage->delete( dirname( $from ) );
 				return true;
+
+			case 'asaction':
+				return ( new ActionStore() )->restore( $name, $this->storage->dir() . '/' . (string) ( $payload['file'] ?? '' ) );
 
 			case 'role':
 				if ( get_role( $name ) ) {

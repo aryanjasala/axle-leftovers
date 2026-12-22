@@ -9,6 +9,7 @@ namespace AryanX\Axle\Leftovers\Cli;
 
 use AryanX\Axle\Leftovers\Content;
 use AryanX\Axle\Leftovers\DatasetUpdater;
+use AryanX\Axle\Leftovers\Deletion;
 use AryanX\Axle\Leftovers\Dataset;
 use AryanX\Axle\Leftovers\Ledger;
 use AryanX\Axle\Leftovers\Lookup;
@@ -106,7 +107,7 @@ final class Command {
 	 * : Only items of deleted plugins (plugin) or deleted themes (theme).
 	 *
 	 * [--type=<type>]
-	 * : table, option, cron, postmeta, usermeta, termmeta, commentmeta, folder, template, globalstyles, customcss, posttype, taxonomy, role, cap or sitemeta.
+	 * : table, option, cron, asaction, postmeta, usermeta, termmeta, commentmeta, folder, template, globalstyles, customcss, posttype, taxonomy, role, cap or sitemeta.
 	 *
 	 * [--confidence=<level>]
 	 * : certain, likely, guess or unknown.
@@ -370,6 +371,48 @@ final class Command {
 		}
 
 		WP_CLI::error( 'Use `network scan`, `network list`, `network trash <owner>` or `network restore <owner>`.' );
+	}
+
+	/**
+	 * Shows what an installed plugin wrote, before it is deleted.
+	 *
+	 * Lists the items Leftovers saw the plugin create that still exist. To move them to the trash after
+	 * deleting the plugin, run `wp axle-leftovers scan` and then `wp axle-leftovers trash --plugin=<slug>`.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <plugin>
+	 * : Plugin slug or plugin file, such as `contact-form-7` or `contact-form-7/wp-contact-form-7.php`.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Options.
+	 */
+	public function preview( $args, $assoc_args ): void {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$wanted = (string) ( $args[0] ?? '' );
+		$file   = '';
+		foreach ( array_keys( get_plugins() ) as $candidate ) {
+			if ( (string) $candidate === $wanted || Ledger::slug_for( (string) $candidate ) === $wanted ) {
+				$file = (string) $candidate;
+				break;
+			}
+		}
+		if ( '' === $file ) {
+			WP_CLI::error( sprintf( 'No installed plugin matches "%s".', $wanted ) );
+			return;
+		}
+
+		$preview = ( new Deletion( $this->scanner, $this->trash, $this->ledger, new Inventory() ) )->preview( $file );
+		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $preview['items'], array( 'type', 'name' ) );
+		WP_CLI::log( sprintf( '%d items, %s.', $preview['total'], size_format( $preview['bytes'] ) ) );
 	}
 
 	/**
