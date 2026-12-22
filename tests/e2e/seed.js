@@ -164,7 +164,7 @@ function query( sql ) {
 function resetAll() {
 	succeeds( 'plugin', 'deactivate', 'leftover-maker' );
 	removeMakerOutside();
-	const options = [ ...MAKER_OPTIONS, 'redirection_options', 'axle_leftovers_scan', 'axle_leftovers_observed', 'axle_leftovers_settings', 'alo_e2e_http_log', 'alo_e2e_last_term', 'alo_e2e_interval', 'alo_e2e_bad_checksum', 'axle_leftovers_lookups', 'axle_leftovers_dataset_meta', 'axle_leftovers_reinstall', 'lmx_unique_setting', 'lmx_shared_setting', 'lmx_nobody_setting', 'lmx_dataset_setting' ];
+	const options = [ ...MAKER_OPTIONS, 'redirection_options', 'axle_leftovers_scan', 'axle_leftovers_observed', 'axle_leftovers_settings', 'alo_e2e_http_log', 'alo_e2e_last_term', 'alo_e2e_interval', 'alo_e2e_bad_checksum', 'axle_leftovers_lookups', 'axle_leftovers_dataset_meta', 'axle_leftovers_reinstall', 'axle_leftovers_plans', 'lmx_unique_setting', 'lmx_shared_setting', 'lmx_nobody_setting', 'lmx_dataset_setting' ];
 	wpEval(
 		'global $wpdb; @unlink( WPMU_PLUGIN_DIR . "/lm-consumer.php" ); @unlink( WPMU_PLUGIN_DIR . "/axle-leftovers-mock-http.php" );' +
 			'foreach ( $wpdb->get_col( "SHOW TABLES" ) as $t ) { if ( preg_match( "/^wp_(lm|axlt|mystery|redirection)_/", $t ) ) { $wpdb->query( "DROP TABLE IF EXISTS `$t`" ); } }' +

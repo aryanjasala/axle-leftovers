@@ -399,6 +399,160 @@
 		} );
 	}
 
+
+	/**
+	 * Plugins screen: before WordPress deletes a plugin, say what it wrote and offer to move that data to the trash afterwards.
+	 * The choice travels with core's own delete request, and the server moves the data once the plugin's uninstall ran.
+	 */
+	function deletePreview() {
+		if ( ! data.previewRoute || ! window.wp || ! window.wp.apiFetch ) {
+			return;
+		}
+
+		function fetchPreview( files ) {
+			const query = files.map( ( file ) => 'plugins[]=' + encodeURIComponent( file ) ).join( '&' );
+			return window.wp.apiFetch( { path: data.previewRoute + '?' + query } );
+		}
+
+		// The bulk confirmation page: a checkbox in core's own form.
+		const bulk = document.querySelector( 'form input[name="verify-delete"]' );
+		if ( bulk ) {
+			const form = bulk.closest( 'form' );
+			const files = Array.from( form.querySelectorAll( 'input[name="checked[]"]' ) ).map( ( input ) => input.value );
+			if ( ! files.length ) {
+				return;
+			}
+			fetchPreview( files )
+				.then( ( response ) => {
+					const wrote = ( response.plugins || [] ).filter( ( plugin ) => plugin.total > 0 );
+					if ( ! wrote.length ) {
+						return;
+					}
+					const box = element( 'div', { class: 'alo-delete-bulk axle-ui' } );
+					const label = element( 'label' );
+					const check = element( 'input', { type: 'checkbox', name: 'axle_leftovers_trash', value: '1' } );
+					check.checked = true;
+					label.appendChild( check );
+					label.appendChild( document.createTextNode( ' ' + i18n.deleteBulk ) );
+					box.appendChild( label );
+					const list = element( 'ul', { class: 'alo-delete-list' } );
+					wrote.forEach( ( plugin ) => list.appendChild( element( 'li', {}, plugin.name + ': ' + plugin.summary ) ) );
+					box.appendChild( list );
+					box.appendChild( element( 'input', { type: 'hidden', name: 'axle_leftovers_nonce', value: response.nonce } ) );
+					const submit = form.querySelector( 'input[type="submit"], button[type="submit"]' );
+					form.insertBefore( box, submit || null );
+				} )
+				.catch( () => {} );
+			return;
+		}
+
+		let choice = false;
+		let nonce = '';
+		let skip = false;
+		let open = null;
+
+		if ( window.jQuery ) {
+			window.jQuery.ajaxPrefilter( ( options ) => {
+				if ( choice && 'string' === typeof options.data && -1 !== options.data.indexOf( 'action=delete-plugin' ) ) {
+					options.data += '&axle_leftovers_trash=1&axle_leftovers_nonce=' + encodeURIComponent( nonce );
+					choice = false;
+				}
+			} );
+		}
+
+		function close() {
+			if ( open ) {
+				open.holder.remove();
+				open.link.focus();
+				open = null;
+			}
+		}
+
+		/**
+		 * Hands the click back to core, which asks its own question and deletes over AJAX.
+		 *
+		 * @param {Element} link  The Delete link.
+		 * @param {boolean} trash Whether to move the plugin's data to the trash afterwards.
+		 */
+		function proceed( link, trash ) {
+			choice = trash;
+			skip = true;
+			const confirmNative = window.confirm;
+			window.confirm = () => {
+				window.confirm = confirmNative;
+				return true;
+			};
+			link.click();
+			window.setTimeout( () => {
+				window.confirm = confirmNative;
+				skip = false;
+			}, 0 );
+			close();
+		}
+
+		function show( link, row, plugin ) {
+			close();
+			const narrow = window.matchMedia && window.matchMedia( '(max-width: 782px)' ).matches;
+			const holder = narrow ? element( 'div', { class: 'alo-confirm-row alo-confirm-row--block axle-ui' } ) : element( 'tr', { class: 'alo-confirm-row' } );
+			const panel = element( 'div', { class: 'axle-confirm', role: 'group', 'aria-labelledby': 'alo-delete-title' } );
+			panel.appendChild( element( 'strong', { id: 'alo-delete-title', tabindex: '-1' }, format( i18n.deleteTitle2, plugin.name ) ) );
+			const text = format( i18n.deleteWrote, plugin.summary );
+			panel.appendChild( element( 'p', {}, text ) );
+			const actions = element( 'p', { class: 'axle-actions' } );
+			const trash = element( 'button', { type: 'button', class: 'button button-primary' }, i18n.deleteTrash );
+			const only = element( 'button', { type: 'button', class: 'button' }, i18n.deleteOnly );
+			const cancel = element( 'button', { type: 'button', class: 'button-link alo-confirm-cancel' }, i18n.cancel );
+			[ trash, document.createTextNode( ' ' ), only, document.createTextNode( ' ' ), cancel ].forEach( ( node ) => actions.appendChild( node ) );
+			panel.appendChild( actions );
+			trash.addEventListener( 'click', () => proceed( link, true ) );
+			only.addEventListener( 'click', () => proceed( link, false ) );
+			cancel.addEventListener( 'click', close );
+			panel.addEventListener( 'keydown', ( event ) => {
+				if ( 'Escape' === event.key ) {
+					event.preventDefault();
+					close();
+				}
+			} );
+			if ( narrow ) {
+				holder.appendChild( panel );
+				row.closest( 'table' ).insertAdjacentElement( 'beforebegin', holder );
+			} else {
+				const cell = element( 'td', { colspan: String( row.children.length ), class: 'axle-ui' } );
+				cell.appendChild( panel );
+				holder.appendChild( cell );
+				row.insertAdjacentElement( 'afterend', holder );
+			}
+			open = { holder, link };
+			speak( text );
+			panel.querySelector( '#alo-delete-title' ).focus();
+		}
+
+		document.addEventListener(
+			'click',
+			( event ) => {
+				const link = event.target && event.target.closest ? event.target.closest( 'tr[data-plugin] .delete a' ) : null;
+				if ( ! link || skip ) {
+					return;
+				}
+				const row = link.closest( 'tr[data-plugin]' );
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				fetchPreview( [ row.getAttribute( 'data-plugin' ) ] )
+					.then( ( response ) => {
+						nonce = response.nonce || '';
+						const plugin = ( response.plugins || [] )[ 0 ];
+						if ( plugin && plugin.total > 0 ) {
+							show( link, row, plugin );
+						} else {
+							proceed( link, false );
+						}
+					} )
+					.catch( () => proceed( link, false ) );
+			},
+			true
+		);
+	}
+
 	function init() {
 		const panel = confirmPanel();
 		selectAll();
@@ -408,6 +562,7 @@
 		events();
 		deactivation();
 		ajaxDeletes();
+		deletePreview();
 	}
 
 	if ( 'loading' === document.readyState ) {

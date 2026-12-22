@@ -4,6 +4,11 @@
 	margin-top: 0;
 }
 
+.alo-notice-body {
+	margin: 0.5em 0;
+	padding: 2px;
+}
+
 .alo-inline-form {
 	display: inline-block;
 	margin: 0;
@@ -257,4 +262,14 @@
 /* Screen-reader text inside a wide table is positioned absolutely, and without a positioned scroll box it can sit outside it and widen the page on older WordPress. */
 .axle-ui .axle-scroll {
 	position: relative;
+}
+
+.alo-delete-bulk {
+	margin: 12px 0;
+}
+
+.alo-delete-list {
+	margin: 4px 0 0;
+	list-style: disc;
+	padding-inline-start: 24px;
 }

@@ -20,6 +20,7 @@ test( 'demo: a deleted plugin\'s leftovers are reviewed, trashed and restored', 
 
 			// Delete a plugin the usual way.
 			await demo.click( page.locator( 'tr[data-slug="leftover-maker"] .delete a' ), 300 );
+			await demo.click( page.getByRole( 'button', { name: 'Delete the plugin only' } ), 300 );
 			await expect( page.locator( '.alo-deleted-notice' ) ).toBeVisible( { timeout: 30_000 } );
 			await demo.pause( 2500 );
 
