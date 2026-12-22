@@ -70,11 +70,11 @@ It downloads each plugin's latest zip once into the cache folder and keeps the f
 
 About 10,000 plugins, built on GitHub and downloaded on request. The `Signatures` workflow (`.github/workflows/signatures.yml`, monthly and on demand) runs `bin/build-signatures.php --publish-dir=...` and commits the result to the orphan branch `signatures`: `signatures.json.gz`, `signatures.json.gz.sha256` and `state.json` (slug to version). A run reads the last `state.json` and signatures and downloads only plugins whose version changed or that are new. Each zip is scanned and deleted at once. A plugin that fails to download keeps its old data and is retried next run. `--max-minutes` stops starting downloads after a while and the next run carries on.
 
-On a site, Settings > Signature list (or `wp axle-leftovers dataset download`) fetches the file from `raw.githubusercontent.com`, rejects it unless it is under the size limit, matches the checksum file, unpacks, and has the shape `{ version: 1, built, plugins: { slug: { name, t, o, c, m, r, u, p, n } } }`, then stores it in `uploads/axle-leftovers/dataset/`. It is merged with the bundled list: the downloaded entry wins for a slug in both, the bundled list fills the rest. Delete it (Settings > Delete downloaded list, `wp axle-leftovers dataset delete`, or the `axle-leftovers/delete-dataset` ability) to go back to the bundled list. A downloaded list stays in use when the setting is turned off, with no network calls. Both the setting and the download are off by default.
+On a site, Settings > Signature list (or `wp axle-leftovers dataset download`) fetches the file from `raw.githubusercontent.com`, rejects it unless it is under the size limit, matches the checksum file, unpacks, and has the shape `{ version: 1, built, plugins: { slug: { name, t, o, c, m, r, u, p, n } } }`, then stores it in `uploads/axle-leftovers/dataset/`. It is merged with the bundled list: the downloaded entry wins for a slug in both, the bundled list fills the rest. Delete it (Settings > Delete downloaded list, `wp axle-leftovers dataset delete`) to go back to the bundled list. A downloaded list stays in use when the setting is turned off, with no network calls. Both the setting and the download are off by default.
 
 ### The online lookup (opt-in)
 
-For an Unknown item (or a Guess), Look it up sends one private search with the item's name to Veloria (veloria.dev, formerly wpdirectory.net), which searches the PHP of every plugin on WordPress.org. Exactly one matching plugin gives a Likely owner; two up to 20 give a Guess for the most installed plugin, with all candidates shown; none, or more than 20, gives no owner. Every result is cached for 30 days, lookups are 30 seconds apart (Veloria allows 10 requests a minute), and only names the scan listed can be looked up. It runs from the screen, WP-CLI or the ability, never on a page load.
+For an Unknown item (or a Guess), Look it up sends one private search with the item's name to Veloria (veloria.dev, formerly wpdirectory.net), which searches the PHP of every plugin on WordPress.org. Exactly one matching plugin gives a Likely owner; two up to 20 give a Guess for the most installed plugin, with all candidates shown; none, or more than 20, gives no owner. Every result is cached for 30 days, lookups are 30 seconds apart (Veloria allows 10 requests a minute), and only names the scan listed can be looked up. It runs from the screen or WP-CLI, never on a page load.
 
 ## Hooks
 
@@ -211,24 +211,16 @@ $who = \AryanX\Axle\Leftovers\owner_of( 'option', 'acme_settings' );
 
 ## Abilities (WordPress 6.9+)
 
+Read-only. Trashing, restoring, purging, scanning, lookups, downloads and settings changes stay on the screen, REST and WP-CLI.
+
 | Ability | Annotations | Input |
 | --- | --- | --- |
 | `axle-leftovers/list-leftovers` | readonly | `plugin`, `theme`, `kind` (plugin, theme, mu-plugin), `type`, `confidence` |
 | `axle-leftovers/get-item` | readonly | `type`, `name`; for `posttype` and `taxonomy` the result has a `summary` with status counts, dates, meta, comments, relationships and example titles |
 | `axle-leftovers/list-trash` | readonly | |
-| `axle-leftovers/trash-items` | destructive | `items` (type, name), `confirm_names` |
-| `axle-leftovers/restore-items` | idempotent, not destructive | `batch` or `items` (trash IDs) |
-| `axle-leftovers/purge-trash` | destructive, idempotent | `older_than`, `batch` |
-| `axle-leftovers/rescan` | not readonly | `rescan_signatures` |
-| `axle-leftovers/lookup-item` | not readonly, idempotent | `type`, `name`, `refresh` |
 | `axle-leftovers/get-observation` | readonly | |
 | `axle-leftovers/get-settings` | readonly | |
-| `axle-leftovers/update-settings` | not readonly, idempotent | any of the settings |
-| `axle-leftovers/download-dataset` | not readonly, idempotent | |
-| `axle-leftovers/delete-dataset` | destructive, idempotent | |
 | `axle-leftovers/preview-reinstall` | readonly | `plugin` (empty: installed plugins with data in the trash) |
-| `axle-leftovers/restore-reinstall` | not readonly, not destructive | `plugin`, `items` (trash item ID => `restore` or `use_old`); returns an `undo` ID in `entry.id` |
-| `axle-leftovers/undo-reinstall` | not readonly, not destructive | `id` |
 
 Permission: the `axle_leftovers_capability` capability, plus the capability of each item's type (see `axle_leftovers_item_capability`) and the network capability for network items. A user without them does not see those items and cannot trash or restore them. Items carry `owner_kind` (plugin, theme or mu-plugin).
 

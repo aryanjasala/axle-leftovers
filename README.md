@@ -40,11 +40,11 @@ Deleting a plugin runs its uninstall.php, if it has one. Many plugins have none,
 - Nothing in use is listed: data of installed plugins (active or not), installed themes (even a broken one), must-use plugins and core never shows up
 - Reference check: a name that active code still uses blocks the trash and names the file
 - Trash with undo: SQL or JSON export first, then tables renamed, rows and folders moved. Restore a batch or one item exactly, with autoload values, cron schedules and, for posts and terms, the same IDs
-- Typed confirmation for Guess and Unknown items, and always for posts and terms, on the screen, the CLI, REST and the abilities
-- Checked per item: network items need the network capability, theme content needs `edit_theme_options` or `edit_css`, posts need `delete_others_posts`, terms need `manage_categories`, roles and user meta need the Users capabilities, on the screen, in REST, in abilities and in WP-CLI when a user is set
+- Typed confirmation for Guess and Unknown items, and always for posts and terms, on the screen, the CLI and REST
+- Checked per item: network items need the network capability, theme content needs `edit_theme_options` or `edit_css`, posts need `delete_others_posts`, terms need `manage_categories`, roles and user meta need the Users capabilities, on the screen, in REST and in WP-CLI when a user is set
 - Cost: rows, size and autoloaded bytes per item and per plugin, so you see what a deleted plugin still adds to every page load
 - Plugins and Themes screen notice after a delete: "Leftover Maker left 1 table, 5 options and 2 cron events. Review." and "Old Theme left 1 option and 14 template changes. Review."
-- WP-CLI, REST, abilities for agents, Site Health, privacy export and erase, multisite, Axle Read-Only Mode aware
+- WP-CLI, REST, read-only abilities for agents, Site Health, privacy export and erase, multisite, Axle Read-Only Mode aware
 - Attribute more Unknown items, opt-in: Look it up searches the code of every WordPress.org plugin for an item's name (through veloria.dev), and Download the full list adds about 10,000 plugins from GitHub. Both are off by default and documented as external services
 - A reinstalled plugin gets its data back: install a deleted plugin again and Leftovers stops the activation at a preview of what the trash holds, restores it before the plugin creates empty tables, and shows both sides when the plugin already wrote its own. You choose per item, nothing the plugin wrote is replaced without that choice, and every restore has Undo
 
@@ -139,7 +139,7 @@ src/
 ├── Settings.php          settings and filtered defaults
 ├── Schema.php            tables and schedules
 ├── Privacy.php           export, erase and policy text
-├── Abilities.php         abilities for agents
+├── Abilities.php         read-only abilities for agents
 ├── Rest/Controller.php   REST routes
 ├── Admin/                Tools > Leftovers and the Plugins screen
 ├── Health/SiteHealth.php the Site Health test
