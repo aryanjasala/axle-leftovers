@@ -52,6 +52,8 @@ For a deleted theme: its Customizer settings, its options, transients, cron even
 
 For a deleted plugin's post types and taxonomies: the posts, with their meta, comments, revisions and term links, and the terms, that nothing registers any more. The events plugin is long gone and 4,000 `event` posts still sit in `wp_posts`, invisible in wp-admin. Leftovers lists them with counts per status, the dates and a few example titles, so you can tell what they are, and moves them to the trash in batches. A restore brings back the same IDs.
 
+For Action Scheduler: pending and failed actions whose hook nothing handles any more, from a plugin deleted a year ago. Leftovers lists them by hook with their owner, exports the actions with their logs, removes them in id ranges and restores them with their original IDs. Hooks with a callback, actions a worker holds and finished actions are never touched.
+
 Before you delete a plugin: the Plugins screen says what the plugin wrote that still exists ("3 tables and 41 options, 4.2 MB") and offers "Delete and move its data to the trash". The data moves after WordPress ran the plugin's own uninstall, as one batch you can restore.
 
 On multisite, each site lists its own leftovers. Network options, user meta and the main site's tables are listed in Network Admin.
