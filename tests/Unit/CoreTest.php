@@ -115,4 +115,12 @@ final class CoreTest extends LeftoversTestCase {
 		$this->assertSame( 'Gone: acme!', Messages::get( 'missing', 'acme' ) );
 		$this->assertSame( 'acme is in use: Acme is installed.', Messages::get( 'in_use', 'acme', 'Acme' ) );
 	}
+
+	public function test_each_sites_core_tables_stay_protected_after_switching(): void {
+		global $wpdb;
+
+		$this->assertTrue( Core::is_protected( 'table', $wpdb->prefix . 'posts' ) );
+		$wpdb->prefix = $wpdb->base_prefix . '2_';
+		$this->assertTrue( Core::is_protected( 'table', $wpdb->prefix . 'posts' ) );
+	}
 }

@@ -12,6 +12,7 @@ use AryanX\Axle\Leftovers\Deletion;
 use AryanX\Axle\Leftovers\Inventory;
 use AryanX\Axle\Leftovers\Ledger;
 use AryanX\Axle\Leftovers\Scanner;
+use AryanX\Axle\Leftovers\Schema;
 use AryanX\Axle\Leftovers\Trash;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
@@ -24,6 +25,12 @@ final class DeletionTest extends LeftoversTestCase {
 
 	/** @var array */
 	private $store = array();
+
+	/** @var int */
+	private $blog = 1;
+
+	/** @var int[] */
+	private $stack = array();
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -143,6 +150,108 @@ final class DeletionTest extends LeftoversTestCase {
 
 		$this->assertSame( array(), $this->store[ Deletion::OPTION ] );
 		$this->assertStringContainsString( 'Acme', $this->store['t_axle_leftovers_planned_7'][0] );
+	}
+
+	public function test_on_a_network_the_preview_adds_up_every_site(): void {
+		$this->network_of( array( 1, 3 ) );
+		$ledger = \Mockery::mock( Ledger::class );
+		$ledger->shouldReceive( 'seen_all' )->andReturnUsing(
+			function () {
+				return array( 'cron' => array( 'acme_sync_' . $this->blog => array( 'owner' => 'acme', 'first_seen' => '', 'evidence' => 'runtime' ) ) );
+			}
+		);
+		$inventory = \Mockery::mock( Inventory::class );
+		$inventory->shouldReceive( 'names' )->andReturnUsing(
+			function () {
+				return array( 'cron' => array( 'acme_sync_' . $this->blog ) );
+			}
+		);
+		$inventory->shouldReceive( 'table_stats' )->andReturn( array() );
+
+		$preview = $this->deletion( null, null, $ledger, $inventory )->preview( 'acme/acme.php' );
+
+		$this->assertSame( array( 'cron' => 2 ), $preview['counts'] );
+		$this->assertSame( 2, $preview['sites'] );
+		$this->assertSame( 0, $preview['sites_unchecked'] );
+		$this->assertSame( array( 1, 3 ), array_column( $preview['items'], 'site' ) );
+		$this->assertSame( 1, $this->blog );
+	}
+
+	public function test_on_a_network_the_choice_cleans_every_site(): void {
+		$this->network_of( array( 1, 3 ) );
+		$_REQUEST['axle_leftovers_trash'] = '1';
+		$_REQUEST['axle_leftovers_nonce'] = 'good';
+		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+		$scanner = \Mockery::mock( Scanner::class );
+		$scanner->shouldReceive( 'start' )->twice();
+		$scanner->shouldReceive( 'step' )->andReturn( true );
+		$scanner->shouldReceive( 'items' )->andReturnUsing(
+			function () {
+				return array(
+					array( 'type' => 'option', 'name' => 'acme_' . $this->blog, 'confidence' => 'certain', 'scope' => 'site' ),
+					array( 'type' => 'sitemeta', 'name' => 'acme_net', 'confidence' => 'certain', 'scope' => 'network' ),
+				);
+			}
+		);
+		$attribution = \Mockery::mock( Attribution::class );
+		$attribution->shouldReceive( 'owner_name' )->andReturn( 'Acme' );
+		$scanner->shouldReceive( 'attribution' )->andReturn( $attribution );
+		$ledger = \Mockery::mock( Ledger::class );
+		$ledger->shouldReceive( 'get' )->andReturn( array( 'removed_gmt' => '2026-12-19 10:00:00' ) );
+		$ledger->shouldReceive( 'all' )->andReturn( array() );
+		$ledger->shouldReceive( 'flush' );
+		$moved = array();
+		$trash = \Mockery::mock( Trash::class );
+		$trash->shouldReceive( 'trash' )->twice()->andReturnUsing(
+			function ( $items ) use ( &$moved ) {
+				$moved[ $this->blog ] = array_column( $items, 'name' );
+				return array(
+					'batch' => 'b' . $this->blog,
+					'items' => $items,
+				);
+			}
+		);
+
+		$deletion = $this->deletion( $scanner, $trash, $ledger );
+		$deletion->remember_plan( 'acme/acme.php' );
+		$deletion->run_plans();
+
+		$this->assertSame( array( 1 => array( 'acme_1', 'acme_net' ), 3 => array( 'acme_3' ) ), $moved );
+		$this->assertSame( array( 1 => 'b1', 3 => 'b3' ), $this->store['site']['trashed']['acme'] );
+		$this->assertSame( array(), $this->store[ Deletion::OPTION ] );
+		$this->assertStringContainsString( 'Sites: 2', $this->store['t_axle_leftovers_planned_1'][0] );
+		unset( $_REQUEST['axle_leftovers_trash'], $_REQUEST['axle_leftovers_nonce'] );
+	}
+
+	private function network_of( array $sites ): void {
+		$this->store[ Schema::DB_VERSION_OPTION ] = Schema::DB_VERSION;
+		Functions\when( 'is_multisite' )->justReturn( true );
+		Functions\when( 'get_sites' )->justReturn( $sites );
+		Functions\when( 'get_site' )->justReturn( (object) array() );
+		Functions\when( 'get_main_site_id' )->justReturn( 1 );
+		Functions\when( 'wp_clear_scheduled_hook' )->justReturn( 0 );
+		Functions\when( 'get_site_option' )->alias(
+			function () {
+				return $this->store['site'] ?? array();
+			}
+		);
+		Functions\when( 'update_site_option' )->alias(
+			function ( $name, $value ) {
+				$this->store['site'] = $value;
+				return true;
+			}
+		);
+		Functions\when( 'switch_to_blog' )->alias(
+			function ( $id ) {
+				$this->stack[] = $this->blog;
+				$this->blog    = (int) $id;
+			}
+		);
+		Functions\when( 'restore_current_blog' )->alias(
+			function () {
+				$this->blog = array_pop( $this->stack );
+			}
+		);
 	}
 
 	public function test_a_plan_waits_while_the_scan_is_still_running(): void {

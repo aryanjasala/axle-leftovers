@@ -424,7 +424,7 @@
 			}
 			fetchPreview( files )
 				.then( ( response ) => {
-					const wrote = ( response.plugins || [] ).filter( ( plugin ) => plugin.total > 0 );
+					const wrote = ( response.plugins || [] ).filter( ( plugin ) => plugin.total > 0 || plugin.sites_unchecked > 0 );
 					if ( ! wrote.length ) {
 						return;
 					}
@@ -541,7 +541,7 @@
 					.then( ( response ) => {
 						nonce = response.nonce || '';
 						const plugin = ( response.plugins || [] )[ 0 ];
-						if ( plugin && plugin.total > 0 ) {
+						if ( plugin && ( plugin.total > 0 || plugin.sites_unchecked > 0 ) ) {
 							show( link, row, plugin );
 						} else {
 							proceed( link, false );

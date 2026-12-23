@@ -275,7 +275,7 @@ final class Page implements Service {
 			'axleLeftoversData',
 			array(
 				'noticeRoute'  => '/axle-leftovers/v1/notice',
-				'previewRoute' => ( 'plugins.php' === $hook && current_user_can( 'delete_plugins' ) && current_user_can( Settings::capability() ) ) ? '/axle-leftovers/v1/preview' : '',
+				'previewRoute' => ( in_array( (string) $hook, array( 'plugins.php', 'plugins-network.php' ), true ) && current_user_can( 'delete_plugins' ) && current_user_can( Settings::capability() ) ) ? '/axle-leftovers/v1/preview' : '',
 				'i18n'         => array(
 					/* translators: %d: number of items. */
 					'confirm'         => __( 'Move %d items to the trash? Each one is exported first, and you can restore the batch from the Trash tab.', 'axle-leftovers' ),

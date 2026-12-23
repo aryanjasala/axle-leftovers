@@ -100,7 +100,6 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_content_health_threshold` | `int $rows` | 1: posts and terms of unregistered types that make the Site Health test recommended |
 | `axle_leftovers_owner` | `array $result, string $type, string $name` | owner, owner_name, confidence, evidence, in_use, in_use_by |
 | `axle_leftovers_confidence_levels` | `array $levels` | certain, likely, guess, unknown labels |
-| `axle_leftovers_shared_library_patterns` | `array $patterns` | type => regular expression: items of libraries many plugins bundle (Action Scheduler tables and options by default) that the runtime recorder never credits to one plugin |
 | `axle_leftovers_signature` | `array $signature, string $slug, string $version` | names the plugin's or theme's code uses (`$slug` is `theme:<folder>` for a theme) |
 | `axle_leftovers_dataset` | `array $plugins` | the bundled list merged with the downloaded full list |
 | `axle_leftovers_lookup_enabled` | `bool $enabled` | true; the setting must be on too, so a filter can only turn the lookup off |
@@ -118,13 +117,15 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_scan_batch_size` | `int $rows` | 20000 (100 to 1000000) |
 | `axle_leftovers_meta_batch_size` | `int $rows` | 1000 (10 to 10000) |
 | `axle_leftovers_action_batch_size` | `int $rows` | 500 (50 to 5000), Action Scheduler actions copied, deleted or restored per query |
+| `axle_leftovers_list_unowned_transients` | `bool $list, string $name` | false: transients nobody owns are left out of the scan state |
+| `axle_leftovers_shared_library_patterns` | `array $patterns` | Action Scheduler tables and options; items matching are never credited to one plugin |
 | `axle_leftovers_delete_preview` | `array $preview, string $plugin` | The preview shown before a plugin is deleted: slug, counts, bytes, total, items |
+| `axle_leftovers_delete_preview_seconds` | `int $seconds` | 10 (1 to 60), how long the preview on a network may spend going through the sites |
 | `axle_leftovers_delete_trash_confidences` | `string[] $levels, string $slug` | `certain`: what a delete with "move its data to the trash" moves without asking again |
 | `axle_leftovers_export_max_bytes` | `int $bytes` | 200 MB, from Settings |
 | `axle_leftovers_keep_exports` | `bool $keep` | false, from Settings |
 | `axle_leftovers_retention_days` | `int $days` | 30 (1 to 3650), from Settings |
 | `axle_leftovers_reference_check_paths` | `string[] $paths` | active plugins, theme, mu-plugins, drop-ins |
-| `axle_leftovers_list_unowned_transients` | `bool $list, string $name` | false: transients nobody owns are left out of the scan, because they expire on their own and fill the scan state on big sites |
 | `axle_leftovers_can_trash` | `bool\|WP_Error $allowed, array $item` | true; runs after the safety checks, which still apply |
 | `axle_leftovers_require_typed_confirmation` | `bool $required, string $confidence` | true for guess and unknown (cannot be turned off for those); posts and terms always need it, whatever this returns |
 | `axle_leftovers_uninstall_trash_policy` | `string $policy` | `purge`, or `restore` |

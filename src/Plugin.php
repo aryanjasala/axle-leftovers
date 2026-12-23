@@ -166,7 +166,7 @@ final class Plugin {
 			$this->recorder,
 			new Observer(),
 			new Cron( $this->scanner, $this->trash ),
-			new Deletion( $this->scanner, $this->trash, $this->ledger, new Inventory() ),
+			new Deletion( $this->scanner, $this->trash, $this->ledger, new Inventory(), $this->network ),
 			new Page( $this->scanner, $this->trash, $this->ledger, $this->recorder, $this->reinstall, $this->network ),
 			new Notices( $this->scanner, $this->trash, $this->reinstall ),
 			new Controller( $this->scanner, $this->trash, $this->reinstall ),
