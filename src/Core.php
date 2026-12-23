@@ -56,17 +56,17 @@ final class Core {
 	public const SITEMETA = array( 'site_name', 'admin_email', 'admin_user_id', 'registration', 'upload_filetypes', 'blog_upload_space', 'fileupload_maxk', 'site_admins', 'allowedthemes', 'illegal_names', 'wpmu_upgrade_site', 'welcome_email', 'first_post', 'siteurl', 'add_new_users', 'upload_space_check_disabled', 'subdomain_install', 'ms_files_rewriting', 'user_count', 'initial_db_version', 'active_sitewide_plugins', 'WPLANG', 'blog_count', 'menu_items', 'first_page', 'first_comment', 'first_comment_url', 'first_comment_author', 'welcome_user_email', 'limited_email_domains', 'banned_email_domains', 'global_terms_enabled', 'recently_activated', 'can_compress_scripts', 'dismissed_update_core', 'db_version', 'registrationnotification', 'new_admin_email', 'network_admin_hash', 'site_meta_supported', 'wp_force_deactivated_plugins', 'auto_core_update_notified', 'recovery_keys', 'recovery_mode_email_last_sent', 'update_services', 'admin_email_lifespan', 'customize_stashed_theme_mods', 'nonce_key', 'nonce_salt', 'auth_key', 'auth_salt', 'logged_in_key', 'logged_in_salt', 'secure_auth_key', 'secure_auth_salt', 'secret_key', 'blog_count_ts', 'user_count_ts', 'deferred_translation_updates' );
 
 	/**
-	 * Core and protected lists for this request.
+	 * Core and protected lists for this request, by table prefix: each site of a network has its own.
 	 *
-	 * @var array<string, array<string, string[]>>|null
+	 * @var array<string, array<string, array<string, string[]>>>
 	 */
-	private static ?array $cache = null;
+	private static array $cache = array();
 
 	/**
 	 * Forgets the lists, so the filters run again (after switch_to_blog(), in tests).
 	 */
 	public static function flush(): void {
-		self::$cache = null;
+		self::$cache = array();
 		Themes::flush();
 	}
 
@@ -150,15 +150,18 @@ final class Core {
 	 * @return bool
 	 */
 	public static function is_protected( string $type, string $name ): bool {
-		if ( null === self::$cache ) {
-			self::$cache = array(
+		global $wpdb;
+
+		$prefix = (string) $wpdb->prefix;
+		if ( ! isset( self::$cache[ $prefix ] ) ) {
+			self::$cache[ $prefix ] = array(
 				'core'      => self::items(),
 				'protected' => self::protected_items(),
 			);
 		}
 
 		foreach ( array( 'core', 'protected' ) as $list ) {
-			if ( isset( self::$cache[ $list ][ $type ] ) && in_array( $name, self::$cache[ $list ][ $type ], true ) ) {
+			if ( isset( self::$cache[ $prefix ][ $list ][ $type ] ) && in_array( $name, self::$cache[ $prefix ][ $list ][ $type ], true ) ) {
 				return true;
 			}
 		}
