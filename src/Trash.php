@@ -862,16 +862,40 @@ class Trash {
 		}
 
 		$this->storage->write( $handle, '-- Axle Leftovers export of ' . $name . ', ' . gmdate( 'Y-m-d H:i:s' ) . " UTC\n\n" . $create[1] . ";\n\n" );
-		$offset = 0;
+		// Keyset paging on a single column primary key keeps the pages stable while a plugin writes to the table. Others page in column order.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the key layout of a leftover table for its export.
+		$keys    = (array) $wpdb->get_results( $wpdb->prepare( 'SHOW KEYS FROM %i WHERE Key_name = %s', $name, 'PRIMARY' ), ARRAY_A );
+		$key     = 1 === count( $keys ) ? (string) $keys[0]['Column_name'] : '';
+		$last    = null;
+		$offset  = 0;
+		$columns = 0;
 		do {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
-			$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i LIMIT %d OFFSET %d', $name, 500, $offset ), ARRAY_A );
+			if ( '' !== $key ) {
+				if ( null === $last ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
+					$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY %i ASC LIMIT %d', $name, $key, 500 ), ARRAY_A );
+				} else {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Paged export of a leftover table.
+					$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE %i > %s ORDER BY %i ASC LIMIT %d', $name, $key, $last, $key, 500 ), ARRAY_A );
+				}
+			} else {
+				if ( 0 === $columns ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Counts the columns of a leftover table for its export.
+					$columns = max( 1, count( (array) $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $name ), ARRAY_A ) ) );
+				}
+				$order = implode( ', ', range( 1, $columns ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Paged export of a leftover table; the order list is built from integers.
+				$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY ' . $order . ' LIMIT %d OFFSET %d', $name, 500, $offset ), ARRAY_A );
+			}
 			foreach ( $rows as $row ) {
 				$values = array();
 				foreach ( $row as $value ) {
 					$values[] = null === $value ? 'NULL' : "'" . $wpdb->remove_placeholder_escape( esc_sql( (string) $value ) ) . "'";
 				}
 				$this->storage->write( $handle, 'INSERT INTO `' . $name . '` VALUES (' . implode( ', ', $values ) . ");\n" );
+			}
+			if ( $rows && '' !== $key ) {
+				$last = (string) end( $rows )[ $key ];
 			}
 			$offset += 500;
 			$read    = count( $rows );
