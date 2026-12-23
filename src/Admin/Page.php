@@ -1425,12 +1425,11 @@ final class Page implements Service {
 	 * Handles every form on the screen.
 	 */
 	public function handle(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next lines before anything is used.
+		check_admin_referer( self::NONCE );
 		$network = ! empty( $_POST['network'] ) && is_multisite();
 		if ( ! current_user_can( Settings::capability( $network ) ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage leftovers.', 'axle-leftovers' ), 403 );
 		}
-		check_admin_referer( self::NONCE );
 
 		$do  = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		$tab = '';
