@@ -371,6 +371,9 @@ final class Command {
 				return;
 			}
 			Utils\format_items( 'table', $results, array_keys( (array) reset( $results ) ) );
+			if ( array_intersect( array( 'failed', 'partial' ), array_column( $results, 'status' ) ) ) {
+				WP_CLI::halt( 1 );
+			}
 			return;
 		}
 
@@ -596,6 +599,11 @@ final class Command {
 			WP_CLI::error( 'Nothing was restored.' );
 			return;
 		}
+		if ( $result['failed'] ) {
+			// Items are still in the trash, so the command failed.
+			WP_CLI::error( sprintf( 'Restored %d items. %d could not be restored.', count( $result['restored'] ), count( $result['failed'] ) ) );
+			return;
+		}
 		WP_CLI::success( sprintf( 'Restored %d items.', count( $result['restored'] ) ) );
 	}
 
@@ -684,6 +692,10 @@ final class Command {
 				foreach ( $result['failed'] as $failed ) {
 					WP_CLI::warning( $failed['message'] );
 				}
+				if ( $result['failed'] ) {
+					WP_CLI::error( sprintf( 'Restored %d items. %d could not be restored. Undo: wp axle-leftovers reinstall undo %s', count( $result['entry']['restored'] ), count( $result['failed'] ), $result['entry']['id'] ) );
+					return;
+				}
 				WP_CLI::success( sprintf( 'Restored %d items. Undo: wp axle-leftovers reinstall undo %s', count( $result['entry']['restored'] ), $result['entry']['id'] ) );
 				return;
 
@@ -695,6 +707,10 @@ final class Command {
 				}
 				foreach ( $result['failed'] as $failed ) {
 					WP_CLI::warning( $failed['message'] );
+				}
+				if ( $result['failed'] ) {
+					WP_CLI::error( sprintf( '%d items could not be undone.', count( $result['failed'] ) ) );
+					return;
 				}
 				WP_CLI::success( 'Undone. What was restored is in the trash again.' );
 				return;
