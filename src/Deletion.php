@@ -51,18 +51,34 @@ final class Deletion implements Service {
 	private Inventory $inventory;
 
 	/**
+	 * The network sweep, for its site list and ledger copy.
+	 *
+	 * @var Network
+	 */
+	private Network $network;
+
+	/**
+	 * When the multisite previews of this request have to stop.
+	 *
+	 * @var float
+	 */
+	private float $deadline = 0.0;
+
+	/**
 	 * Sets up the service.
 	 *
-	 * @param Scanner   $scanner   Scanner.
-	 * @param Trash     $trash     Trash.
-	 * @param Ledger    $ledger    Ledger.
-	 * @param Inventory $inventory Inventory.
+	 * @param Scanner      $scanner   Scanner.
+	 * @param Trash        $trash     Trash.
+	 * @param Ledger       $ledger    Ledger.
+	 * @param Inventory    $inventory Inventory.
+	 * @param Network|null $network Network sweep. Default: a new one.
 	 */
-	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, Inventory $inventory ) {
+	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, Inventory $inventory, ?Network $network = null ) {
 		$this->scanner   = $scanner;
 		$this->trash     = $trash;
 		$this->ledger    = $ledger;
 		$this->inventory = $inventory;
+		$this->network   = $network ?? new Network( $scanner, $trash, $ledger );
 	}
 
 	/**
@@ -77,12 +93,95 @@ final class Deletion implements Service {
 
 	/**
 	 * What a plugin wrote and still has: items Leftovers saw it create, that exist now and that this user may move.
+	 * On a network, every site counts: deleting a plugin there removes it from all of them.
 	 *
 	 * @param string $plugin Plugin file, such as `acme/acme.php`.
-	 * @return array{slug: string, counts: array<string, int>, bytes: int, total: int, items: array<int, array{type: string, name: string}>}
+	 * @return array{slug: string, counts: array<string, int>, bytes: int, total: int, items: array<int, array{type: string, name: string}>, sites: int, sites_unchecked: int}
 	 */
 	public function preview( string $plugin ): array {
 		$slug    = Ledger::slug_for( $plugin );
+		$preview = is_multisite() ? $this->preview_network( $slug ) : $this->preview_site( $slug ) + array(
+			'sites'           => 1,
+			'sites_unchecked' => 0,
+		);
+		$preview = array(
+			'slug'  => $slug,
+			'items' => array_slice( $preview['items'], 0, 200 ),
+		) + $preview;
+
+		/**
+		 * Filters the preview shown before a plugin is deleted.
+		 *
+		 * @param array  $preview slug, counts (type => number), bytes, total, items (type, name, and site on a network), sites (with data) and sites_unchecked.
+		 * @param string $plugin  Plugin file.
+		 */
+		$filtered = (array) apply_filters( 'axle_leftovers_delete_preview', $preview, $plugin );
+
+		return isset( $filtered['counts'], $filtered['bytes'], $filtered['total'] ) ? $filtered + $preview : $preview;
+	}
+
+	/**
+	 * The preview added up over the sites of the network, inside a time limit.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return array
+	 */
+	private function preview_network( string $slug ): array {
+		if ( ! $this->deadline ) {
+			/**
+			 * Filters how many seconds the previews of one request may spend going through the sites of a network.
+			 *
+			 * @param int $seconds Default 10. Kept between 1 and 60.
+			 */
+			$seconds        = (int) apply_filters( 'axle_leftovers_delete_preview_seconds', 10 );
+			$this->deadline = microtime( true ) + min( 60, max( 1, $seconds ) );
+		}
+
+		$out = array(
+			'counts'          => array(),
+			'bytes'           => 0,
+			'total'           => 0,
+			'items'           => array(),
+			'sites'           => 0,
+			'sites_unchecked' => 0,
+		);
+		$ids = $this->network->site_ids();
+		foreach ( $ids as $index => $id ) {
+			if ( $index && microtime( true ) >= $this->deadline ) {
+				$out['sites_unchecked'] = count( $ids ) - $index;
+				break;
+			}
+			switch_to_blog( $id );
+			try {
+				// A site without the tables has nothing recorded.
+				$site = get_option( Schema::DB_VERSION_OPTION ) ? $this->preview_site( $slug ) : null;
+			} finally {
+				restore_current_blog();
+			}
+			if ( ! $site || ! $site['total'] ) {
+				continue;
+			}
+			foreach ( $site['counts'] as $type => $count ) {
+				$out['counts'][ $type ] = ( $out['counts'][ $type ] ?? 0 ) + $count;
+			}
+			foreach ( $site['items'] as $item ) {
+				$out['items'][] = $item + array( 'site' => $id );
+			}
+			$out['bytes'] += $site['bytes'];
+			$out['total'] += $site['total'];
+			++$out['sites'];
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The preview of the current site.
+	 *
+	 * @param string $slug Plugin slug.
+	 * @return array{counts: array<string, int>, bytes: int, total: int, items: array<int, array{type: string, name: string}>}
+	 */
+	private function preview_site( string $slug ): array {
 		$seen    = $this->ledger->seen_all();
 		$present = $this->inventory->names();
 		$counts  = array();
@@ -119,23 +218,12 @@ final class Deletion implements Service {
 		}
 		$bytes += $this->option_bytes( $options );
 
-		$preview = array(
-			'slug'   => $slug,
+		return array(
 			'counts' => $counts,
 			'bytes'  => $bytes,
 			'total'  => count( $items ),
-			'items'  => array_slice( $items, 0, 200 ),
+			'items'  => $items,
 		);
-
-		/**
-		 * Filters the preview shown before a plugin is deleted.
-		 *
-		 * @param array  $preview slug, counts (type => number), bytes, total and items (type, name).
-		 * @param string $plugin  Plugin file.
-		 */
-		$filtered = (array) apply_filters( 'axle_leftovers_delete_preview', $preview, $plugin );
-
-		return isset( $filtered['counts'], $filtered['bytes'], $filtered['total'] ) ? $filtered + $preview : $preview;
 	}
 
 	/**
@@ -181,6 +269,15 @@ final class Deletion implements Service {
 			'user' => get_current_user_id(),
 			'time' => time(),
 		);
+		if ( is_multisite() ) {
+			// The plugin leaves every site, so every site is cleaned.
+			$plans[ $slug ] += array(
+				'queue' => $this->network->site_ids(),
+				'moved' => 0,
+				'sites' => 0,
+				'fails' => 0,
+			);
+		}
 		update_option( self::OPTION, $plans, false );
 
 		/**
@@ -235,7 +332,8 @@ final class Deletion implements Service {
 			return;
 		}
 
-		$ready = $this->scanner->ensure_fresh( (float) $budget );
+		$deadline = microtime( true ) + (float) $budget;
+		$ready    = null;
 		foreach ( $plans as $slug => $plan ) {
 			$slug = (string) $slug;
 			if ( time() - (int) $plan['time'] > DAY_IN_SECONDS ) {
@@ -247,6 +345,15 @@ final class Deletion implements Service {
 				// The files are not gone yet, or the plugin came back.
 				continue;
 			}
+			if ( isset( $plan['queue'] ) ) {
+				if ( $this->run_network_plan( $slug, $plan, $deadline ) ) {
+					unset( $plans[ $slug ] );
+				} else {
+					$plans[ $slug ] = $plan;
+				}
+				continue;
+			}
+			$ready = $ready ?? $this->scanner->ensure_fresh( (float) $budget );
 			if ( ! $ready ) {
 				continue;
 			}
@@ -267,24 +374,7 @@ final class Deletion implements Service {
 	 * @param int    $user User who chose.
 	 */
 	private function move( string $slug, int $user ): void {
-		/**
-		 * Filters which confidence levels a delete with "move its data to the trash" moves without asking again.
-		 *
-		 * @param string[] $levels Levels. Default: certain.
-		 * @param string   $slug   Plugin slug.
-		 */
-		$levels = array_map( 'strval', (array) apply_filters( 'axle_leftovers_delete_trash_confidences', array( 'certain' ), $slug ) );
-		$items  = array();
-		foreach ( $this->scanner->items( array( 'plugin' => $slug ) ) as $item ) {
-			// Posts and terms need their names typed; they stay on the Leftovers screen.
-			if ( Content::is_content_type( (string) $item['type'] ) || Themes::is_content_type( (string) $item['type'] ) || ! in_array( (string) $item['confidence'], $levels, true ) ) {
-				continue;
-			}
-			$items[] = array(
-				'type' => (string) $item['type'],
-				'name' => (string) $item['name'],
-			);
-		}
+		$items = $this->plan_items( $slug );
 
 		$name   = $this->scanner->attribution()->owner_name( $slug );
 		$result = $items ? $this->trash_as( $user, $items ) : null;
@@ -308,6 +398,114 @@ final class Deletion implements Service {
 			do_action( 'axle_leftovers_delete_trashed', $slug, (string) $result['batch'], count( $result['items'] ) );
 		}
 
+		$this->tell( $user, $message );
+	}
+
+	/**
+	 * Goes through the sites still waiting until the time is up.
+	 *
+	 * @param string $slug     Plugin slug.
+	 * @param array  $plan     The plan, updated: queue, moved, sites, fails.
+	 * @param float  $deadline When to stop.
+	 * @return bool Whether every site is done.
+	 */
+	private function run_network_plan( string $slug, array &$plan, float $deadline ): bool {
+		$main = (int) get_main_site_id();
+		while ( $plan['queue'] ) {
+			$id     = (int) $plan['queue'][0];
+			$result = null;
+			if ( get_site( $id ) ) {
+				switch_to_blog( $id );
+				try {
+					Schema::maybe_upgrade();
+					$this->network->borrow_ledger( $id );
+					// The first visit scans again: an older scan still counts the plugin as installed.
+					if ( ( $plan['scanning'] ?? 0 ) !== $id ) {
+						$this->scanner->start();
+						$plan['scanning'] = $id;
+					}
+					if ( ! $this->scanner->step( max( 1.0, $deadline - microtime( true ) ) ) ) {
+						return false;
+					}
+					wp_clear_scheduled_hook( Schema::CRON_STEP );
+					// Network-wide items are listed once, on the main site.
+					$items  = $this->plan_items( $slug, $id !== $main );
+					$result = $items ? $this->trash_as( (int) $plan['user'], $items ) : null;
+				} finally {
+					restore_current_blog();
+				}
+			}
+			if ( is_wp_error( $result ) ) {
+				++$plan['fails'];
+			} elseif ( $result ) {
+				$plan['moved'] += count( $result['items'] );
+				++$plan['sites'];
+				$this->network->remember_batch( $slug, $id, (string) $result['batch'] );
+
+				/** This action is documented in Deletion::move(). */
+				do_action( 'axle_leftovers_delete_trashed', $slug, (string) $result['batch'], count( $result['items'] ) );
+			}
+			array_shift( $plan['queue'] );
+			$plan['time'] = time();
+			if ( $plan['queue'] && microtime( true ) >= $deadline ) {
+				return false;
+			}
+		}
+
+		$name = $this->scanner->attribution()->owner_name( $slug );
+		if ( $plan['moved'] ) {
+			/* translators: 1: plugin name, 2: number of items, 3: number of sites. */
+			$message = sprintf( __( 'Moved data of %1$s to the Leftovers trash. Items: %2$s. Sites: %3$s. Restore them from the Leftovers screen of each site.', 'axle-leftovers' ), $name, number_format_i18n( $plan['moved'] ), number_format_i18n( $plan['sites'] ) );
+		} else {
+			/* translators: %s: plugin name. */
+			$message = sprintf( __( '%s left nothing that Leftovers could move to the trash on its own.', 'axle-leftovers' ), $name );
+		}
+		if ( $plan['fails'] ) {
+			/* translators: %s: number of sites. */
+			$message .= ' ' . sprintf( __( 'Sites where the move failed: %s. Open Leftovers there to review.', 'axle-leftovers' ), number_format_i18n( $plan['fails'] ) );
+		}
+		$this->tell( (int) $plan['user'], $message );
+
+		return true;
+	}
+
+	/**
+	 * The items of a deleted plugin on the current site that may move without asking again.
+	 *
+	 * @param string $slug      Plugin slug.
+	 * @param bool   $site_only Leave network-wide items out.
+	 * @return array[] type and name.
+	 */
+	private function plan_items( string $slug, bool $site_only = false ): array {
+		/**
+		 * Filters which confidence levels a delete with "move its data to the trash" moves without asking again.
+		 *
+		 * @param string[] $levels Levels. Default: certain.
+		 * @param string   $slug   Plugin slug.
+		 */
+		$levels = array_map( 'strval', (array) apply_filters( 'axle_leftovers_delete_trash_confidences', array( 'certain' ), $slug ) );
+		$items  = array();
+		foreach ( $this->scanner->items( array( 'plugin' => $slug ) ) as $item ) {
+			// Posts and terms need their names typed; they stay on the Leftovers screen.
+			if ( ( $site_only && 'network' === ( $item['scope'] ?? 'site' ) ) || Content::is_content_type( (string) $item['type'] ) || Themes::is_content_type( (string) $item['type'] ) || ! in_array( (string) $item['confidence'], $levels, true ) ) {
+				continue;
+			}
+			$items[] = array(
+				'type' => (string) $item['type'],
+				'name' => (string) $item['name'],
+			);
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Leaves a message for the next screen of the person who chose.
+	 *
+	 * @param int    $user    User ID.
+	 * @param string $message Plain text.
+	 */
+	private function tell( int $user, string $message ): void {
 		$key      = 'axle_leftovers_planned_' . $user;
 		$messages = get_transient( $key );
 		$messages = is_array( $messages ) ? $messages : array();
@@ -352,7 +550,7 @@ final class Deletion implements Service {
 	/**
 	 * Plans waiting for their plugin to be gone and the scan to finish.
 	 *
-	 * @return array<string, array{user: int, time: int}>
+	 * @return array<string, array{user: int, time: int, queue?: int[], moved?: int, sites?: int, fails?: int, scanning?: int}>
 	 */
 	private function plans(): array {
 		$plans = get_option( self::OPTION, array() );

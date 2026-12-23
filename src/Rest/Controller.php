@@ -120,6 +120,15 @@ final class Controller implements Service {
 				/* translators: 1: list such as "3 tables and 41 options", 2: size such as "4.2 MB". */
 				$summary = sprintf( __( '%1$s (%2$s)', 'axle-leftovers' ), $summary, size_format( $preview['bytes'] ) );
 			}
+			if ( '' !== $summary && ( $preview['sites'] > 1 || $preview['sites_unchecked'] ) ) {
+				/* translators: 1: list such as "3 tables and 41 options (4.2 MB)", 2: number of sites. */
+				$summary = sprintf( __( '%1$s, sites with data: %2$s', 'axle-leftovers' ), $summary, number_format_i18n( $preview['sites'] ) );
+			}
+			if ( $preview['sites_unchecked'] ) {
+				/* translators: %s: number of sites. */
+				$unchecked = sprintf( __( 'sites not counted yet: %s', 'axle-leftovers' ), number_format_i18n( $preview['sites_unchecked'] ) );
+				$summary   = '' === $summary ? $unchecked : $summary . ', ' . $unchecked;
+			}
 			$preview['summary'] = $summary;
 			$out[]              = $preview;
 		}
