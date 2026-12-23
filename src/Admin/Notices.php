@@ -72,34 +72,28 @@ final class Notices implements Service {
 	 */
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'deleted_notice' ) );
-		add_action( 'admin_notices', array( $this, 'reinstall_notice' ) );
+		add_action( 'admin_notices', array( $this, 'restored_notice' ) );
 		add_action( 'admin_footer-plugins.php', array( $this, 'deactivation_dialog' ) );
 		add_action( 'after_plugin_row_' . plugin_basename( PLUGIN_FILE ), array( $this, 'trash_row_warning' ), 10, 0 );
 	}
 
 	/**
-	 * On the Plugins screen: a plugin that is installed has data waiting in the trash, and a restore that can be undone.
+	 * On the Plugins screen, once: what a restore just brought back, with Undo. The offer to restore
+	 * a reinstalled plugin's data, and every later Undo, are on the Leftovers screen.
 	 */
-	public function reinstall_notice(): void {
+	public function restored_notice(): void {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || 'plugins' !== $screen->id || ! current_user_can( Settings::capability() ) ) {
 			return;
 		}
 
-		foreach ( $this->reinstall->pending() as $entry ) {
-			if ( '' !== $entry['decision'] ) {
-				continue;
-			}
-			/* translators: 1: plugin name, 2: list such as "2 tables and 3 options". */
-			$text = sprintf( __( '%1$s is installed and the Leftovers trash holds what it left before: %2$s. It may have started from scratch.', 'axle-leftovers' ), $entry['name'], Display::count_list( $entry['counts'] ) );
-			echo '<div class="notice notice-warning is-dismissible alo-reinstall-notice" data-plugin="' . esc_attr( $entry['slug'] ) . '"><p>' . esc_html( $text ) . ' <a href="' . esc_url( Reinstall::screen_url( $entry['slug'] ) ) . '">' . esc_html__( 'Preview and restore', 'axle-leftovers' ) . '</a></p></div>';
-		}
-
 		foreach ( $this->reinstall->undoable( get_current_user_id() ) as $entry ) {
 			$time = strtotime( (string) $entry['gmt'] . ' UTC' );
-			if ( ! $time || $time < time() - 10 * MINUTE_IN_SECONDS ) {
+			$seen = 'axle_leftovers_restored_seen_' . $entry['id'];
+			if ( ! $time || $time < time() - 10 * MINUTE_IN_SECONDS || get_transient( $seen ) ) {
 				continue;
 			}
+			set_transient( $seen, 1, 10 * MINUTE_IN_SECONDS );
 			/* translators: 1: plugin slug, 2: number of items. */
 			$text = sprintf( _n( 'Brought back %2$s item for %1$s.', 'Brought back %2$s items for %1$s.', count( (array) $entry['restored'] ), 'axle-leftovers' ), $entry['slug'], number_format_i18n( count( (array) $entry['restored'] ) ) );
 			echo '<div class="notice notice-success is-dismissible alo-restored-notice"><div class="alo-notice-body">' . esc_html( $text );

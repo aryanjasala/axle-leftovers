@@ -113,7 +113,7 @@ Everything is exported to a file first, then moved in batches, and the trash kee
 
 = I installed a plugin again after cleaning up. Is its data gone? =
 
-No, if its leftovers are in the trash. When you activate it, Leftovers stops at a preview of the tables and options the trash holds and restores what you pick before the plugin runs. Without that, activation would create empty tables with the same names and a restore would be refused. If the plugin already started from scratch, By owner and the Plugins screen offer the same preview with both versions of each table and option side by side. Nothing the plugin wrote is replaced unless you choose the old data for that item, and then the current data goes to the trash first. Every restore has an Undo. In WP-CLI, activation stops with the commands to run (`wp axle-leftovers reinstall restore <plugin>`). Turn it off in Settings if you never want it.
+No, if its leftovers are in the trash. When you activate it, Leftovers stops at a preview of the tables and options the trash holds and restores what you pick before the plugin runs. Without that, activation would create empty tables with the same names and a restore would be refused. If the plugin already started from scratch, By owner offers the same preview with both versions of each table and option side by side. Nothing the plugin wrote is replaced unless you choose the old data for that item, and then the current data goes to the trash first. Every restore has an Undo. In WP-CLI, activation stops with the commands to run (`wp axle-leftovers reinstall restore <plugin>`). Turn it off in Settings if you never want it.
 
 = Does it send anything anywhere? =
 
