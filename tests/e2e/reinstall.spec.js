@@ -48,7 +48,7 @@ test.describe( 'A reinstalled plugin gets its data back', () => {
 		expect( seed.tables( 'wp\\_lm\\_items' ) ).toEqual( [] );
 
 		await page.goto( '/wp-admin/plugins.php' );
-		await expect( page.locator( '.alo-reinstall-notice' ) ).toContainText( 'Leftover Maker is installed and the Leftovers trash holds what it left before' );
+		await expect( page.locator( '.alo-reinstall-notice' ) ).toHaveCount( 0 );
 		await page.locator( 'tr[data-slug="leftover-maker"] .activate a' ).click();
 
 		// Stopped: not active, no empty table created yet.
