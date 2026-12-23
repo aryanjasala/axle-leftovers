@@ -93,12 +93,12 @@ final class Notices implements Service {
 			}
 			/* translators: 1: plugin slug, 2: number of items. */
 			$text = sprintf( _n( 'Brought back %2$s item for %1$s.', 'Brought back %2$s items for %1$s.', count( (array) $entry['restored'] ), 'axle-leftovers' ), $entry['slug'], number_format_i18n( count( (array) $entry['restored'] ) ) );
-			echo '<div class="notice notice-success alo-restored-notice"><p>' . esc_html( $text );
+			echo '<div class="notice notice-success alo-restored-notice"><div class="alo-notice-body">' . esc_html( $text );
 			echo ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="alo-inline-form">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( Page::ACTION ) . '"><input type="hidden" name="do" value="reinstall_undo">';
 			echo '<input type="hidden" name="id" value="' . esc_attr( (string) $entry['id'] ) . '"><input type="hidden" name="redirect" value="' . esc_url( self_admin_url( 'plugins.php' ) ) . '">';
 			wp_nonce_field( Page::NONCE );
-			echo '<button type="submit" class="button-link">' . esc_html__( 'Undo', 'axle-leftovers' ) . '</button></form></p></div>';
+			echo '<button type="submit" class="button-link">' . esc_html__( 'Undo', 'axle-leftovers' ) . '</button></form></div></div>';
 		}
 	}
 
