@@ -97,6 +97,7 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_content_health_threshold` | `int $rows` | 1: posts and terms of unregistered types that make the Site Health test recommended |
 | `axle_leftovers_owner` | `array $result, string $type, string $name` | owner, owner_name, confidence, evidence, in_use, in_use_by |
 | `axle_leftovers_confidence_levels` | `array $levels` | certain, likely, guess, unknown labels |
+| `axle_leftovers_shared_library_patterns` | `array $patterns` | type => regular expression: items of libraries many plugins bundle (Action Scheduler tables and options by default) that the runtime recorder never credits to one plugin |
 | `axle_leftovers_signature` | `array $signature, string $slug, string $version` | names the plugin's or theme's code uses (`$slug` is `theme:<folder>` for a theme) |
 | `axle_leftovers_dataset` | `array $plugins` | the bundled list merged with the downloaded full list |
 | `axle_leftovers_lookup_enabled` | `bool $enabled` | true; the setting must be on too, so a filter can only turn the lookup off |
