@@ -4,7 +4,7 @@ Tags: cleanup, database, orphan tables, uninstall, options
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -180,6 +180,21 @@ Filters: `axle_leftovers_dataset_url` changes the address (the checksum file mus
 The bundled list in `data/signatures.json` is built at release time from public WordPress.org plugin zips by `bin/build-signatures.php`, and needs no call.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fix: escape helper markup late and let notices be dismissed
+* Fix: register only read-only abilities
+* New: sweep every site of a network and trash per site
+* New: clean up Action Scheduler actions nothing handles
+* New: preview a plugin's data before deleting it
+* Fix: do not nest the undo form inside a paragraph
+* Fix: page table exports by primary key
+* Fix: do not credit a shared library to its first loader
+* Fix: refuse to purge a batch when none is given
+* Fix: never list a trashed table as a leftover
+* Fix: keep the scan state small
+* Fix: drop trashed tables and purge at uninstall
+* Fix: check item capability before an export download
 
 = 1.1.0 =
 * New: wrap long code values on small screens and prefix the UI asset handles
