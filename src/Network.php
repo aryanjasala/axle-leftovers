@@ -275,11 +275,24 @@ final class Network implements Service {
 	}
 
 	/**
+	 * Keeps a batch trashed on one site, so `restore_owner()` can bring back every site's at once.
+	 *
+	 * @param string $owner Owner slug.
+	 * @param int    $id    Site ID.
+	 * @param string $batch Batch ID.
+	 */
+	public function remember_batch( string $owner, int $id, string $batch ): void {
+		$state                             = self::state();
+		$state['trashed'][ $owner ][ $id ] = $batch;
+		self::save( $state );
+	}
+
+	/**
 	 * Copies the main site's removed plugins into this site's ledger, so the scan can name what they left here.
 	 *
 	 * @param int $id The site being scanned.
 	 */
-	private function borrow_ledger( int $id ): void {
+	public function borrow_ledger( int $id ): void {
 		$main = (int) get_main_site_id();
 		if ( $id === $main ) {
 			return;
