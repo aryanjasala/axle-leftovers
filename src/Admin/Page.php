@@ -1640,8 +1640,14 @@ final class Page implements Service {
 				break;
 
 			case 'settings':
-				$tab = 'settings';
-				Settings::save( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Settings::sanitize() casts and clamps every field it keeps.
+				$tab   = 'settings';
+				$input = array();
+				foreach ( array_keys( Settings::DEFAULTS ) as $key ) {
+					if ( isset( $_POST[ $key ] ) ) {
+						$input[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+					}
+				}
+				Settings::save( $input );
 				$this->set_flash( 'success', __( 'Settings saved.', 'axle-leftovers' ) );
 				break;
 		}
