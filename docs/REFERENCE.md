@@ -114,6 +114,8 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | `axle_leftovers_dataset_max_bytes` | `int $bytes` | 15 MB (100 KB to 100 MB) |
 | `axle_leftovers_scan_batch_size` | `int $rows` | 20000 (100 to 1000000) |
 | `axle_leftovers_meta_batch_size` | `int $rows` | 1000 (10 to 10000) |
+| `axle_leftovers_delete_preview` | `array $preview, string $plugin` | The preview shown before a plugin is deleted: slug, counts, bytes, total, items |
+| `axle_leftovers_delete_trash_confidences` | `string[] $levels, string $slug` | `certain`: what a delete with "move its data to the trash" moves without asking again |
 | `axle_leftovers_export_max_bytes` | `int $bytes` | 200 MB, from Settings |
 | `axle_leftovers_keep_exports` | `bool $keep` | false, from Settings |
 | `axle_leftovers_retention_days` | `int $days` | 30 (1 to 3650), from Settings |
@@ -144,6 +146,8 @@ add_filter( 'axle_leftovers_can_trash', function ( $allowed, $item ) {
 | --- | --- |
 | `axle_leftovers_scan_started` | `bool $rescan_signatures` |
 | `axle_leftovers_scan_finished` | `array[] $items` |
+| `axle_leftovers_delete_planned` | `string $slug, int $user` (a plugin is being deleted with the choice to move its data to the trash) |
+| `axle_leftovers_delete_trashed` | `string $slug, string $batch, int $count` (that data was moved) |
 | `axle_leftovers_plugin_recorded` | `array $entry, bool $is_new` |
 | `axle_leftovers_plugin_removed` | `array $entry, string $how` (admin, cli, outside); also for themes, with `theme:<folder>` as the slug |
 | `axle_leftovers_theme_switched` | `string $new, string $old` (theme folders) |
@@ -220,7 +224,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 
 ## REST
 
-`axle-leftovers/v1`: `GET /items` (`plugin`, `theme`, `kind`, `type`, `confidence`), `GET /trash`, `POST /trash` (`items`, `confirm_names`), `DELETE /trash` (`older_than`, `batch`), `POST /restore` (`batch`, `items`), `POST /scan`, `GET /content` (`type`, `name`: one post type or taxonomy item with its summary), `GET /reinstall` (`plugin`), `POST /reinstall/restore` (`plugin`, `items`), `POST /reinstall/undo` (`id`), `GET /observation`, `GET /notice`. Same capability.
+`axle-leftovers/v1`: `GET /items` (`plugin`, `theme`, `kind`, `type`, `confidence`), `GET /trash`, `POST /trash` (`items`, `confirm_names`), `DELETE /trash` (`older_than`, `batch`), `POST /restore` (`batch`, `items`), `POST /scan`, `GET /content` (`type`, `name`: one post type or taxonomy item with its summary), `GET /preview` (`plugins[]`: what installed plugins wrote, before a delete; needs `delete_plugins` too), `GET /reinstall` (`plugin`), `POST /reinstall/restore` (`plugin`, `items`), `POST /reinstall/undo` (`id`), `GET /observation`, `GET /notice`. Same capability.
 
 ## WP-CLI
 
@@ -230,6 +234,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 | `wp axle-leftovers show <type> <name> [--format=]` | One item with its evidence |
 | `wp axle-leftovers observe [<type> <name>] [--format=]` | Which kinds of request were watched, since when, and when the first unregistered type can be listed; with a type and a name, where that one stands (registered, recent, watching, unregistered) |
 | `wp axle-leftovers scan [--rescan-signatures]` | Scan now |
+| `wp axle-leftovers preview <plugin> [--format=]` | What an installed plugin wrote that still exists, before it is deleted |
 | `wp axle-leftovers export <type> <name>... [--output=]` | Export without trashing |
 | `wp axle-leftovers trash <type> <name>... [--plugin=<slug>] [--theme=<folder>] [--yes]` | Move to the trash; typed names confirm Guess and Unknown items; `--theme=` moves everything a deleted theme left |
 | `wp axle-leftovers restore <batch-id\|item-id>` | Restore a batch or one item |

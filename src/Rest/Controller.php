@@ -7,9 +7,12 @@
 
 namespace AryanX\Axle\Leftovers\Rest;
 
+use AryanX\Axle\Leftovers\Admin\Display;
 use AryanX\Axle\Leftovers\Admin\Notices;
 use AryanX\Axle\Leftovers\Content;
+use AryanX\Axle\Leftovers\Deletion;
 use AryanX\Axle\Leftovers\Inventory;
+use AryanX\Axle\Leftovers\Ledger;
 use AryanX\Axle\Leftovers\Reinstall;
 use AryanX\Axle\Leftovers\Messages;
 use AryanX\Axle\Leftovers\Observer;
@@ -21,6 +24,7 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
+use const AryanX\Axle\Leftovers\PLUGIN_FILE;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -83,6 +87,52 @@ final class Controller implements Service {
 	}
 
 	/**
+	 * Whether the current user may delete plugins and use Leftovers.
+	 *
+	 * @return bool
+	 */
+	public function permission_delete(): bool {
+		return current_user_can( 'delete_plugins' ) && current_user_can( Settings::capability() );
+	}
+
+	/**
+	 * GET /preview: what plugins wrote, before they are deleted.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function preview( WP_REST_Request $request ): WP_REST_Response {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$installed = get_plugins();
+		$deletion  = new Deletion( $this->scanner, $this->trash, new Ledger(), new Inventory() );
+		$out       = array();
+		foreach ( array_slice( array_map( 'sanitize_text_field', (array) $request->get_param( 'plugins' ) ), 0, 50 ) as $file ) {
+			if ( ! isset( $installed[ $file ] ) || plugin_basename( PLUGIN_FILE ) === $file ) {
+				continue;
+			}
+			$preview         = $deletion->preview( $file );
+			$preview['name'] = (string) $installed[ $file ]['Name'];
+			$preview['file'] = $file;
+			$summary         = Display::count_list( $preview['counts'] );
+			if ( '' !== $summary && $preview['bytes'] > 0 ) {
+				/* translators: 1: list such as "3 tables and 41 options", 2: size such as "4.2 MB". */
+				$summary = sprintf( __( '%1$s (%2$s)', 'axle-leftovers' ), $summary, size_format( $preview['bytes'] ) );
+			}
+			$preview['summary'] = $summary;
+			$out[]              = $preview;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'plugins' => $out,
+				'nonce'   => wp_create_nonce( Deletion::NONCE ),
+			)
+		);
+	}
+
+	/**
 	 * Registers the routes.
 	 */
 	public function routes(): void {
@@ -97,6 +147,23 @@ final class Controller implements Service {
 				),
 				'required'   => array( 'type', 'name' ),
 			),
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/preview',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'preview' ),
+				'permission_callback' => array( $this, 'permission_delete' ),
+				'args'                => array(
+					'plugins' => array(
+						'type'     => 'array',
+						'required' => true,
+						'items'    => array( 'type' => 'string' ),
+					),
+				),
+			)
 		);
 
 		register_rest_route(
