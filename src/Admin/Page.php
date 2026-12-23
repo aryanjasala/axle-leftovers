@@ -1338,7 +1338,8 @@ final class Page implements Service {
 				if ( $item > 0 ) {
 					$this->restore_flash( $this->trash->restore( '', array( $item ) ) );
 				} elseif ( 'purge' === $verb ) {
-					$result = $this->trash->purge( array( 'batch' => $batch ) );
+					// An empty batch would mean "everything": the Empty trash button has its own action.
+					$result = '' === $batch ? new \WP_Error( 'axle_leftovers_no_batch', __( 'Choose a batch to delete.', 'axle-leftovers' ) ) : $this->trash->purge( array( 'batch' => $batch ) );
 					if ( is_wp_error( $result ) ) {
 						$this->set_flash( 'error', $result->get_error_message() );
 					} else {
