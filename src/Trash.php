@@ -1476,8 +1476,9 @@ class Trash {
 
 		$term = get_term_by( 'slug', $slug, $taxonomy );
 		if ( ! $term instanceof \WP_Term ) {
+			// wp_insert_term() unslashes the name it is given.
 			$made = wp_insert_term(
-				$name,
+				wp_slash( $name ),
 				$taxonomy,
 				array( 'slug' => $slug )
 			);

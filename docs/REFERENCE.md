@@ -279,7 +279,7 @@ When a plugin whose items are in the trash is activated again, Leftovers acts on
 - On the screen the activation stops at a preview (`Tools > Leftovers`, with `reinstall=<slug>`). Each item is free (restores as it was), a clash (the plugin already wrote its own; both sides are shown), identical, taken (stays in the trash) or gone. Free items are checked. A clash keeps what the plugin wrote unless you pick the old data for that item, and then the current data goes to the trash first. Buttons: Restore selected and activate, Activate without restoring.
 - In WP-CLI the activation stops with the commands to run. `wp axle-leftovers reinstall restore <plugin>` then `wp plugin activate <plugin>`.
 - On AJAX, REST and cron requests, and with the `restore` mode, only what clashes with nothing is restored.
-- If the plugin is active already (it started from scratch), By owner and the Plugins screen offer the same preview. Clashes of tables and options can be chosen item by item. Other clashes stay in the trash.
+- If the plugin is active already (it started from scratch), By owner offers the same preview. Clashes of tables and options can be chosen item by item. Other clashes stay in the trash.
 - Every restore is logged and has Undo (a link on the notice, on By owner and on the Plugins screen, or `reinstall undo <id>`): what came back goes into the trash again, and what it replaced comes back. Trashed posts of a removed post type: the media attached to them stayed in the Media Library with a missing parent until the posts are restored.
 
 ## Network sweep (multisite)

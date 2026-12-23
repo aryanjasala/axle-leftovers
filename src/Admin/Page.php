@@ -1425,12 +1425,11 @@ final class Page implements Service {
 	 * Handles every form on the screen.
 	 */
 	public function handle(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked on the next lines before anything is used.
+		check_admin_referer( self::NONCE );
 		$network = ! empty( $_POST['network'] ) && is_multisite();
 		if ( ! current_user_can( Settings::capability( $network ) ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage leftovers.', 'axle-leftovers' ), 403 );
 		}
-		check_admin_referer( self::NONCE );
 
 		$do  = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		$tab = '';
@@ -1640,8 +1639,14 @@ final class Page implements Service {
 				break;
 
 			case 'settings':
-				$tab = 'settings';
-				Settings::save( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Settings::sanitize() casts and clamps every field it keeps.
+				$tab   = 'settings';
+				$input = array();
+				foreach ( array_keys( Settings::DEFAULTS ) as $key ) {
+					if ( isset( $_POST[ $key ] ) ) {
+						$input[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+					}
+				}
+				Settings::save( $input );
 				$this->set_flash( 'success', __( 'Settings saved.', 'axle-leftovers' ) );
 				break;
 		}

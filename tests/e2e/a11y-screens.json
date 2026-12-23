@@ -787,30 +787,6 @@
           "call": "resetAll"
         }
       ]
-    },
-    {
-      "name": "Plugins screen with the reinstall notice",
-      "setup": [
-        {
-          "js": "seed.js",
-          "call": "makeReinstall"
-        }
-      ],
-      "url": "/wp-admin/plugins.php",
-      "include": [
-        "#wpbody-content .alo-reinstall-notice"
-      ],
-      "steps": [
-        {
-          "waitFor": ".alo-reinstall-notice"
-        }
-      ],
-      "cleanup": [
-        {
-          "js": "seed.js",
-          "call": "resetAll"
-        }
-      ]
     }
   ],
   "skip": {}
