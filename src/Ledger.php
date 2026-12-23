@@ -267,6 +267,38 @@ class Ledger {
 	}
 
 	/**
+	 * Copies a removed plugin's entry from another site's ledger, when this one has no entry for it.
+	 * A network sweep uses it so a site that never saw the plugin can still name what it left.
+	 *
+	 * @param array $entry A ledger entry of a removed plugin, as `all()` returns it.
+	 * @return bool Whether an entry was added.
+	 */
+	public function import_removed( array $entry ): bool {
+		global $wpdb;
+
+		$slug = (string) ( $entry['slug'] ?? '' );
+		if ( '' === $slug || empty( $entry['removed_gmt'] ) || null !== $this->get( $slug ) ) {
+			return false;
+		}
+
+		$row = array(
+			'plugin_file'       => (string) $entry['plugin_file'],
+			'slug'              => $slug,
+			'name'              => (string) $entry['name'],
+			'version'           => (string) $entry['version'],
+			'first_seen_gmt'    => (string) $entry['first_seen_gmt'],
+			'last_seen_gmt'     => (string) $entry['last_seen_gmt'],
+			'removed_gmt'       => (string) $entry['removed_gmt'],
+			'removed_how'       => (string) $entry['removed_how'],
+			'sources'           => implode( ',', array_map( 'strval', (array) $entry['sources'] ) ),
+			'signature'         => is_array( $entry['signature'] ) ? (string) wp_json_encode( Signature::compact( $entry['signature'] ) ) : '',
+			'signature_version' => (string) ( $entry['signature_version'] ?? '' ),
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- The plugin's own table.
+		return false !== $wpdb->insert( Schema::table( 'ledger' ), $row );
+	}
+
+	/**
 	 * Forgets the per-request cache.
 	 */
 	public function flush(): void {

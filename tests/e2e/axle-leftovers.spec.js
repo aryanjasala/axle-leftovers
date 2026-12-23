@@ -88,6 +88,10 @@ test.describe( 'Axle Leftovers', () => {
 		await expect( card.locator( 'tr[data-item="option:lm_cache"]' ) ).toContainText( 'Autoloaded' );
 	} );
 
+	test( 'the network sweep command refuses on a single site', () => {
+		expect( seed.succeeds( 'axle-leftovers', 'network', 'list' ) ).toBe( false );
+	} );
+
 	test( 'deleting with "move its data to the trash" trashes what the plugin left, as one batch', async ( { page } ) => {
 		seed.installMaker();
 		wp( 'plugin', 'deactivate', 'leftover-maker' );

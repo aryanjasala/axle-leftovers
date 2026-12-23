@@ -83,6 +83,8 @@ For an Unknown item (or a Guess), Look it up sends one private search with the i
 | Filter | Arguments | Default |
 | --- | --- | --- |
 | `axle_leftovers_capability` | `string $capability, bool $network` | `manage_options`, `manage_network` for network items |
+| `axle_leftovers_network_sites` | `int[] $ids` | the sites a network sweep visits: every live site |
+| `axle_leftovers_network_site_limit` | `int $limit` | 500; kept between 1 and 10000 |
 | `axle_leftovers_core_items` | `array $items` | type => core names never listed |
 | `axle_leftovers_protected_items` | `array $items` | the plugin's own tables, options, cron hooks and folder |
 | `axle_leftovers_item_types` | `array $types` | type => label; remove a type to skip it |
@@ -148,6 +150,12 @@ add_filter( 'axle_leftovers_can_trash', function ( $allowed, $item ) {
 | --- | --- |
 | `axle_leftovers_scan_started` | `bool $rescan_signatures` |
 | `axle_leftovers_scan_finished` | `array[] $items` |
+| `axle_leftovers_network_scan_started` | `int[] $ids` (a network sweep starts) |
+| `axle_leftovers_network_site_scanned` | `int $id, array $summary` (one site's scan is done: label, owners, unknown count) |
+| `axle_leftovers_network_scan_finished` | `array $owners` (every site is scanned) |
+| `axle_leftovers_network_before_trash` | `string $owner, int[] $ids` |
+| `axle_leftovers_network_trashed` | `string $owner, array $results` (per site: status, batch, count, message) |
+| `axle_leftovers_network_restored` | `string $owner, array $results` |
 | `axle_leftovers_delete_planned` | `string $slug, int $user` (a plugin is being deleted with the choice to move its data to the trash) |
 | `axle_leftovers_delete_trashed` | `string $slug, string $batch, int $count` (that data was moved) |
 | `axle_leftovers_plugin_recorded` | `array $entry, bool $is_new` |
@@ -239,6 +247,7 @@ Permission: the `axle_leftovers_capability` capability, plus the capability of e
 | `wp axle-leftovers preview <plugin> [--format=]` | What an installed plugin wrote that still exists, before it is deleted |
 | `wp axle-leftovers export <type> <name>... [--output=]` | Export without trashing |
 | `wp axle-leftovers trash <type> <name>... [--plugin=<slug>] [--theme=<folder>] [--yes]` | Move to the trash; typed names confirm Guess and Unknown items; `--theme=` moves everything a deleted theme left |
+| `wp axle-leftovers network scan\|list\|trash <owner>\|restore <owner> [--sites=] [--yes] [--format=]` | Multisite: scan every site, list what each owner left and where, move it to every site's trash, put it back |
 | `wp axle-leftovers restore <batch-id\|item-id>` | Restore a batch or one item |
 | `wp axle-leftovers trash list [--format=]` | The trash |
 | `wp axle-leftovers trash purge [--older-than=<days>] [--yes]` | Delete for good |
@@ -280,6 +289,17 @@ When a plugin whose items are in the trash is activated again, Leftovers acts on
 - If the plugin is active already (it started from scratch), By owner and the Plugins screen offer the same preview. Clashes of tables and options can be chosen item by item. Other clashes stay in the trash.
 - Every restore is logged and has Undo (a link on the notice, on By owner and on the Plugins screen, or `reinstall undo <id>`): what came back goes into the trash again, and what it replaced comes back. Trashed posts of a removed post type: the media attached to them stayed in the Media Library with a missing parent until the posts are restored.
 
+## Network sweep (multisite)
+
+Delete a plugin from the network and every site that used it keeps its own tables and options. In Network Admin, Settings > Leftovers > All sites:
+
+1. **Scan all sites** visits the sites one after another in time-boxed steps (press Continue scanning until every site is done). Each site keeps its own scan, and the sweep keeps only a small summary of each: the owners, how many items, how big.
+2. The table lists every owner with the sites it left items on and a link to each site's own Leftovers screen.
+3. **Move to trash everywhere** exports the owner's items on each site and moves them to that site's own trash, one batch per site. Items that need a typed name (anything but Certain, and posts and terms) are held back on that site, and the result says how many. A site that fails does not stop the others.
+4. **Restore everywhere** puts the batches of the last sweep back. A site's admin can also restore its own batch from Tools > Leftovers > Trash.
+
+A site that never saw the plugin still names what it left: the sweep copies the main site's ledger entries for removed plugins into each site before scanning it. Capabilities are checked per item on each site, so a network admin sees everything and nobody else can reach the sweep. The sweep's summary is one network option that is removed at uninstall. WP-CLI: `wp axle-leftovers network scan|list|trash <owner>|restore <owner>`.
+
 ## Limits in 1.0
 
 - Theme content restore refuses when a post ID exists again, and does not merge with edits made to the same theme since.
@@ -292,4 +312,5 @@ When a plugin whose items are in the trash is activated again, Leftovers acts on
 - The dataset lists every name a plugin's code mentions, including names it reads from other plugins (importers), so a dataset match is Likely, not Certain.
 - Folder moves need the trash folder on the same file system as uploads.
 - A reinstall restore reads the trash by plugin folder name: a plugin that comes back under another folder is not matched. Themes are not covered.
+- The network sweep covers site tables, options, cron events, meta, roles, folders and the rest that a site's own scan lists. Network-wide items stay on the network screen's By owner tab, and the sweep visits at most 500 sites a run unless the filter raises it.
 - Only tables and options can be chosen item by item when they clash. Cron events, roles, capabilities, meta, folders, posts and terms that exist again stay in the trash.

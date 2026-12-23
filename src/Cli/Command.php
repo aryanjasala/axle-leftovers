@@ -13,6 +13,7 @@ use AryanX\Axle\Leftovers\Deletion;
 use AryanX\Axle\Leftovers\Dataset;
 use AryanX\Axle\Leftovers\Ledger;
 use AryanX\Axle\Leftovers\Lookup;
+use AryanX\Axle\Leftovers\Network;
 use AryanX\Axle\Leftovers\Inventory;
 use AryanX\Axle\Leftovers\Observer;
 use AryanX\Axle\Leftovers\Reinstall;
@@ -66,6 +67,13 @@ final class Command {
 	private Reinstall $reinstall;
 
 	/**
+	 * The network sweep.
+	 *
+	 * @var Network
+	 */
+	private Network $network;
+
+	/**
 	 * Sets up the command.
 	 *
 	 * @param Scanner             $scanner   Scanner.
@@ -73,13 +81,15 @@ final class Command {
 	 * @param Ledger              $ledger    Ledger.
 	 * @param DatasetUpdater|null $updater   Downloaded list. Default: the stored one.
 	 * @param Reinstall|null      $reinstall Reinstall restore. Default: a new one.
+	 * @param Network|null        $network   Network sweep. Default: a new one.
 	 */
-	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, ?DatasetUpdater $updater = null, ?Reinstall $reinstall = null ) {
+	public function __construct( Scanner $scanner, Trash $trash, Ledger $ledger, ?DatasetUpdater $updater = null, ?Reinstall $reinstall = null, ?Network $network = null ) {
 		$this->scanner   = $scanner;
 		$this->trash     = $trash;
 		$this->ledger    = $ledger;
 		$this->updater   = $updater ?? new DatasetUpdater();
 		$this->reinstall = $reinstall ?? new Reinstall( $trash, new Inventory() );
+		$this->network   = $network ?? new Network( $scanner, $trash, $ledger );
 	}
 
 	/**
@@ -275,6 +285,92 @@ final class Command {
 		$this->scanner->run_all( ! empty( $assoc_args['rescan-signatures'] ) );
 		$items = $this->scanner->items();
 		WP_CLI::success( sprintf( 'Found %d leftovers from %d owners.', count( $items ), count( array_unique( array_filter( array_column( $items, 'owner' ) ) ) ) ) );
+	}
+
+	/**
+	 * Sweeps every site of a multisite network.
+	 *
+	 * `scan` scans every site in turn. `list` shows what each owner left, with the sites. `trash <owner>` moves that owner's items to the trash of every site that has them, one batch per site. `restore <owner>` puts those batches back.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <action>
+	 * : scan, list, trash or restore.
+	 *
+	 * [<owner>]
+	 * : With trash and restore: the owner slug, as `list` shows it.
+	 *
+	 * [--sites=<ids>]
+	 * : With trash: only these sites, comma separated. Default: every site that has the owner.
+	 *
+	 * [--yes]
+	 * : With trash: do not ask.
+	 *
+	 * [--format=<format>]
+	 * : With list: table, csv, json, yaml or count.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-leftovers network scan
+	 *     wp axle-leftovers network list
+	 *     wp axle-leftovers network trash old-plugin --yes
+	 *     wp axle-leftovers network restore old-plugin
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Options.
+	 */
+	public function network( $args, $assoc_args ): void {
+		if ( ! is_multisite() ) {
+			WP_CLI::error( 'This is not a multisite network.' );
+			return;
+		}
+
+		$action = (string) ( $args[0] ?? '' );
+		$owner  = (string) ( $args[1] ?? '' );
+		if ( 'scan' === $action ) {
+			$this->network->run_all();
+			$owners = $this->network->owners();
+			WP_CLI::success( sprintf( 'Scanned %d sites. %d owners left items behind.', count( Network::state()['sites'] ), count( $owners ) ) );
+			return;
+		}
+		if ( 'list' === $action ) {
+			$rows = array();
+			foreach ( $this->network->owners() as $group ) {
+				$rows[] = array(
+					'owner'      => $group['owner'],
+					'name'       => $group['name'],
+					'confidence' => $group['confidence'],
+					'sites'      => implode( ',', array_keys( $group['sites'] ) ),
+					'items'      => $group['items'],
+					'bytes'      => $group['bytes'],
+				);
+			}
+			Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'owner', 'name', 'confidence', 'sites', 'items', 'bytes' ) );
+			return;
+		}
+		if ( ( 'trash' === $action || 'restore' === $action ) && '' !== $owner ) {
+			if ( 'restore' === $action ) {
+				$results = $this->network->restore_owner( $owner );
+			} else {
+				WP_CLI::confirm( sprintf( 'Move what %s left to the trash on every site that has it?', $owner ), $assoc_args );
+				$args = array( 'check_caps' => false );
+				if ( isset( $assoc_args['sites'] ) ) {
+					$args['site_ids'] = array_map( 'intval', explode( ',', (string) $assoc_args['sites'] ) );
+				}
+				$results = $this->network->trash_owner( $owner, $args );
+			}
+			if ( is_wp_error( $results ) ) {
+				WP_CLI::error( $results->get_error_message() );
+				return;
+			}
+			Utils\format_items( 'table', $results, array_keys( (array) reset( $results ) ) );
+			return;
+		}
+
+		WP_CLI::error( 'Use `network scan`, `network list`, `network trash <owner>` or `network restore <owner>`.' );
 	}
 
 	/**
