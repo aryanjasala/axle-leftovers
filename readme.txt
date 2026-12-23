@@ -91,6 +91,8 @@ No. Trashing renames tables and moves rows and folders. Only purging deletes, af
 
 Only when you choose "Delete and move its data to the trash" on the delete step, or tick the box on the bulk delete page. Delete the plugin only, and nothing moves. Only Certain items move that way; posts and terms stay on the Leftovers screen because they need their names typed.
 
+On a network, plugins are deleted from Network Admin, so the preview adds up every site and the choice moves the data of each site to that site's own trash. Restore it from the Leftovers screen of each site, or all at once with `wp axle-leftovers network restore <plugin>`.
+
 = What if the owner is wrong? =
 
 Each item shows its evidence, and Guess and Unknown items need the name typed before they move. Posts and terms always need the name typed. If something breaks after a trash, restore the batch from the Trash tab or with `wp axle-leftovers restore <batch>`.
