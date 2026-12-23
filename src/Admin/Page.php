@@ -401,7 +401,7 @@ final class Page implements Service {
 
 		echo '<div class="axle-toolbar alo-status">';
 		if ( ! empty( $state['finished_gmt'] ) ) {
-			echo '<span class="axle-muted">' . esc_html__( 'Last scan finished:', 'axle-leftovers' ) . ' ' . Display::time( (string) $state['finished_gmt'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<span class="axle-muted">' . esc_html__( 'Last scan finished:', 'axle-leftovers' ) . ' ' . wp_kses( Display::time( (string) $state['finished_gmt'] ), Display::allowed_html() ) . '</span>';
 		}
 		if ( ! $fresh ) {
 			echo '<strong>' . esc_html__( 'A scan is running in the background. Reload in a minute for complete results.', 'axle-leftovers' ) . '</strong>';
@@ -419,7 +419,7 @@ final class Page implements Service {
 				$nav === $key ? ' nav-tab-active' : '',
 				$nav === $key ? ' aria-current="page"' : '',
 				esc_html( $label ),
-				$count // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+				wp_kses( $count, Display::allowed_html() )
 			);
 		}
 		echo '</nav>';
@@ -568,7 +568,7 @@ final class Page implements Service {
 					esc_url( $url ),
 					$kind === $key ? ' class="current"' : '',
 					$kind === $key ? ' aria-current="page"' : '',
-					$label, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above; the translated word is escaped by the translation.
+					wp_kses( $label, Display::allowed_html() ),
 					$key === $last ? '' : ' |'
 				);
 			}
@@ -600,9 +600,9 @@ final class Page implements Service {
 			echo '<div class="axle-card__head alo-card-head">';
 			echo '<h2 class="axle-card__title" id="' . esc_attr( $id ) . '">' . esc_html( $group['owner_name'] ) . '</h2> ';
 			echo '<span class="axle-badge axle-badge--neutral alo-kind">' . esc_html( 'theme' === $group['kind'] ? __( 'Theme', 'axle-leftovers' ) : __( 'Plugin', 'axle-leftovers' ) ) . '</span> ';
-			echo Display::badge( $group['confidence'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo wp_kses( Display::badge( $group['confidence'] ), Display::allowed_html() );
 			echo '</div>';
-			echo '<p class="axle-muted alo-meta">' . Display::removed( $group['ledger'], $group['kind'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<p class="axle-muted alo-meta">' . wp_kses( Display::removed( $group['ledger'], $group['kind'] ), Display::allowed_html() ) . '</p>';
 			echo '<p class="alo-summary">';
 			/* translators: 1: list such as "2 tables and 3 options", 2: size. */
 			echo esc_html( sprintf( __( '%1$s, %2$s in total.', 'axle-leftovers' ), Display::count_list( $group['counts'] ), Display::size( (int) $group['bytes'] ) ) );
@@ -612,7 +612,7 @@ final class Page implements Service {
 			}
 			echo '</p>';
 			if ( $common ) {
-				echo '<ul class="alo-evidence alo-evidence--card">' . Display::evidence( $common ) . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+				echo '<ul class="alo-evidence alo-evidence--card">' . wp_kses( Display::evidence( $common ), Display::allowed_html() ) . '</ul>';
 			}
 			echo '<details class="alo-review"><summary>' . esc_html__( 'Review and move to trash', 'axle-leftovers' ) . '</summary>';
 			$this->items_form( $group['items'], $network, $id, $common, (string) $group['confidence'] );
@@ -671,7 +671,7 @@ final class Page implements Service {
 			foreach ( array_slice( $undo, 0, 5 ) as $entry ) {
 				$time = strtotime( (string) $entry['gmt'] . ' UTC' );
 				/* translators: 1: plugin slug, 2: number of items. */
-				echo '<li>' . esc_html( sprintf( _n( '%1$s: %2$s item restored', '%1$s: %2$s items restored', count( (array) $entry['restored'] ), 'axle-leftovers' ), $entry['slug'], number_format_i18n( count( (array) $entry['restored'] ) ) ) ) . ' ' . ( $time ? AxleUi::relative_time( (int) $time ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in AxleUi.
+				echo '<li>' . esc_html( sprintf( _n( '%1$s: %2$s item restored', '%1$s: %2$s items restored', count( (array) $entry['restored'] ), 'axle-leftovers' ), $entry['slug'], number_format_i18n( count( (array) $entry['restored'] ) ) ) ) . ' ' . ( $time ? wp_kses( AxleUi::relative_time( (int) $time ), Display::allowed_html() ) : '' );
 				$this->undo_form( (string) $entry['id'] );
 				echo '</li>';
 			}
@@ -866,7 +866,7 @@ final class Page implements Service {
 	private function render_unknown_card( array $items, bool $network ): void {
 		echo '<section class="axle-card alo-card alo-unknown-card" id="alo-unknown-card" aria-labelledby="alo-unknown-title" data-owner="">';
 		echo '<div class="axle-card__head alo-card-head"><h2 class="axle-card__title" id="alo-unknown-title">' . esc_html__( 'Unknown owner', 'axle-leftovers' ) . '</h2> ';
-		echo Display::badge( 'unknown' ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+		echo wp_kses( Display::badge( 'unknown' ), Display::allowed_html() ) . '</div>';
 		echo '<p class="axle-muted alo-meta">' . esc_html__( 'Nothing points to an owner for these items. They may belong to code that builds names at runtime, to a plugin deleted long ago, or to something run by hand. To trash one you have to type its name.', 'axle-leftovers' ) . '</p>';
 		if ( Settings::online_lookup() ) {
 			echo '<p class="description">' . esc_html__( 'Look it up searches the code of every plugin on WordPress.org for the name, through veloria.dev. Only the item name is sent, and only when you click.', 'axle-leftovers' ) . '</p>';
@@ -943,7 +943,7 @@ final class Page implements Service {
 			echo '</th>';
 			echo '<td><label for="' . esc_attr( $box ) . '"><code>' . esc_html( $item['name'] ) . '</code></label><br><span class="axle-muted alo-type">' . esc_html( Display::type( $item['type'] ) ) . '</span>';
 			if ( Content::is_content_type( (string) $item['type'] ) ) {
-				echo Display::content_summary( $item, $content->summary( $item ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+				echo wp_kses( Display::content_summary( $item, $content->summary( $item ) ), Display::allowed_html() );
 			}
 			if ( ! empty( $item['autoload'] ) ) {
 				echo ' <span class="axle-badge axle-badge--neutral alo-autoload">' . esc_html__( 'Autoloaded', 'axle-leftovers' ) . '</span>';
@@ -955,9 +955,9 @@ final class Page implements Service {
 				echo '<p class="description alo-media-note">' . esc_html__( 'Media attached to these posts stays in the Media Library and points at posts that no longer exist, until you restore them.', 'axle-leftovers' ) . '</p>';
 			}
 			if ( ! $unknown && ( $own || '' !== $level || $blocked ) ) {
-				echo '<div class="alo-why-inline">' . $level; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+				echo '<div class="alo-why-inline">' . wp_kses( $level, Display::allowed_html() );
 				if ( $own ) {
-					echo '<ul class="alo-why-list">' . Display::evidence( $own ) . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+					echo '<ul class="alo-why-list">' . wp_kses( Display::evidence( $own ), Display::allowed_html() ) . '</ul>';
 				}
 				if ( $blocked ) {
 					/* translators: %s: file paths. */
@@ -968,9 +968,9 @@ final class Page implements Service {
 			echo '</td>';
 			echo '<td>' . esc_html( number_format_i18n( (int) $item['rows'] ) ) . '</td>';
 			echo '<td>' . esc_html( Display::size( (int) $item['bytes'] ) ) . '</td>';
-			echo '<td' . ( $unknown ? '' : ' class="alo-why-cell"' ) . '>' . $level; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td' . ( $unknown ? '' : ' class="alo-why-cell"' ) . '>' . wp_kses( $level, Display::allowed_html() );
 			if ( $own ) {
-				echo '<ul class="alo-evidence">' . Display::evidence( $own ) . '</ul>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+				echo '<ul class="alo-evidence">' . wp_kses( Display::evidence( $own ), Display::allowed_html() ) . '</ul>';
 			} elseif ( '' === $level && $common ) {
 				echo '<span class="axle-muted">' . esc_html__( 'As above', 'axle-leftovers' ) . '</span>';
 			}
@@ -1081,7 +1081,7 @@ final class Page implements Service {
 			/* translators: %s: batch ID. */
 			echo '<h2 class="axle-card__title" id="' . esc_attr( $heading ) . '">' . esc_html( sprintf( __( 'Batch %s', 'axle-leftovers' ), $batch['batch'] ) ) . '</h2>';
 			/* translators: 1: user name, 2: size. */
-			echo '<p class="axle-muted alo-meta">' . esc_html__( 'Trashed:', 'axle-leftovers' ) . ' ' . Display::time( (string) $batch['trashed_gmt'] ) . ' ' . esc_html( sprintf( __( 'by %1$s, %2$s.', 'axle-leftovers' ), $user ? $user->display_name : __( 'WP-CLI or a deleted user', 'axle-leftovers' ), Display::size( (int) $batch['bytes'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<p class="axle-muted alo-meta">' . esc_html__( 'Trashed:', 'axle-leftovers' ) . ' ' . wp_kses( Display::time( (string) $batch['trashed_gmt'] ), Display::allowed_html() ) . ' ' . esc_html( sprintf( __( 'by %1$s, %2$s.', 'axle-leftovers' ), $user ? $user->display_name : __( 'WP-CLI or a deleted user', 'axle-leftovers' ), Display::size( (int) $batch['bytes'] ) ) ) . '</p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			$this->hidden( 'batch', $network );
 			echo '<input type="hidden" name="batch" value="' . esc_attr( $batch['batch'] ) . '">';
@@ -1093,7 +1093,7 @@ final class Page implements Service {
 				echo '<tr data-trash-id="' . esc_attr( (string) $row['id'] ) . '">';
 				echo '<td><code>' . esc_html( $row['name'] ) . '</code><br><span class="axle-muted alo-type">' . esc_html( Display::type( $row['item_type'] ) ) . '</span></td>';
 				echo '<td>' . esc_html( '' !== $row['owner_slug'] ? $this->scanner->attribution()->owner_name( (string) $row['owner_slug'] ) : __( 'Unknown', 'axle-leftovers' ) ) . '</td>';
-				echo '<td>' . $this->moved_to( $row ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in moved_to().
+				echo '<td>' . wp_kses( $this->moved_to( $row ), Display::allowed_html() ) . '</td>';
 				echo '<td>' . esc_html( Display::size( (int) $row['size_bytes'] ) ) . '</td>';
 				echo '<td>';
 				if ( '' !== $this->trash->export_file( $row ) ) {
@@ -1178,8 +1178,8 @@ final class Page implements Service {
 			$signature = is_array( $entry['signature'] ) ? $entry['signature'] : Signature::blank();
 			$is_theme  = 0 === strpos( (string) $entry['slug'], 'theme:' );
 			echo '<tr data-slug="' . esc_attr( $entry['slug'] ) . '"><td><strong>' . esc_html( $entry['name'] ) . '</strong> <span class="axle-badge axle-badge--neutral">' . esc_html( $is_theme ? __( 'Theme', 'axle-leftovers' ) : __( 'Plugin', 'axle-leftovers' ) ) . '</span><br><code>' . esc_html( $entry['slug'] ) . '</code></td>';
-			echo '<td>' . Display::removed( $entry, $is_theme ? 'theme' : 'plugin' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
-			echo '<td>' . Display::time( (string) $entry['first_seen_gmt'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<td>' . wp_kses( Display::removed( $entry, $is_theme ? 'theme' : 'plugin' ), Display::allowed_html() ) . '</td>';
+			echo '<td>' . wp_kses( Display::time( (string) $entry['first_seen_gmt'] ), Display::allowed_html() ) . '</td>';
 			echo '<td>' . esc_html( implode( ', ', $entry['sources'] ) ) . '</td><td>';
 			$parts = array();
 			foreach ( $labels as $key => $label ) {
@@ -1240,10 +1240,10 @@ final class Page implements Service {
 		echo '<h2 class="axle-card__title">' . esc_html__( 'Signature list', 'axle-leftovers' ) . '</h2>';
 		echo '<ul class="ul-disc alo-dataset-info">';
 		/* translators: 1: number of plugins, 2: date. */
-		echo '<li class="alo-dataset-bundled">' . sprintf( esc_html__( 'Bundled list: %1$s plugins, built %2$s.', 'axle-leftovers' ), esc_html( number_format_i18n( $info['bundled_count'] ) ), '' !== $info['bundled_built'] ? Display::time( (string) $info['bundled_built'] ) : esc_html__( 'on an unknown date', 'axle-leftovers' ) ) . '</li>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display and above.
+		echo '<li class="alo-dataset-bundled">' . sprintf( esc_html__( 'Bundled list: %1$s plugins, built %2$s.', 'axle-leftovers' ), esc_html( number_format_i18n( $info['bundled_count'] ) ), '' !== $info['bundled_built'] ? wp_kses( Display::time( (string) $info['bundled_built'] ), Display::allowed_html() ) : esc_html__( 'on an unknown date', 'axle-leftovers' ) ) . '</li>';
 		if ( $info['downloaded'] ) {
 			/* translators: 1: number of plugins, 2: build date, 3: download date. */
-			echo '<li class="alo-dataset-full">' . sprintf( esc_html__( 'Full list: %1$s plugins, built %2$s, downloaded %3$s.', 'axle-leftovers' ), esc_html( number_format_i18n( (int) $info['downloaded']['count'] ) ), Display::time( (string) $info['downloaded']['built'] ), Display::time( (string) ( $info['downloaded']['fetched_gmt'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display and above.
+			echo '<li class="alo-dataset-full">' . sprintf( esc_html__( 'Full list: %1$s plugins, built %2$s, downloaded %3$s.', 'axle-leftovers' ), esc_html( number_format_i18n( (int) $info['downloaded']['count'] ) ), wp_kses( Display::time( (string) $info['downloaded']['built'] ), Display::allowed_html() ), wp_kses( Display::time( (string) ( $info['downloaded']['fetched_gmt'] ?? '' ) ), Display::allowed_html() ) );
 			$this->action_form( 'dataset_remove', __( 'Delete downloaded list', 'axle-leftovers' ), false, __( 'The downloaded list is deleted and the bundled list is used instead. You can download it again later.', 'axle-leftovers' ), __( 'Delete the downloaded list?', 'axle-leftovers' ), __( 'Delete the list', 'axle-leftovers' ) );
 			echo '</li>';
 		} else {
@@ -1276,7 +1276,7 @@ final class Page implements Service {
 			echo '<strong>' . esc_html( sprintf( __( 'Scanned %1$s of %2$s sites.', 'axle-leftovers' ), number_format_i18n( max( 0, (int) $state['total'] - $left ) ), number_format_i18n( (int) $state['total'] ) ) ) . '</strong>';
 		} elseif ( '' !== $state['finished_gmt'] ) {
 			/* translators: %s: number of sites. */
-			echo '<span class="axle-muted">' . esc_html( sprintf( _n( 'Scanned %s site.', 'Scanned %s sites.', count( $state['sites'] ), 'axle-leftovers' ), number_format_i18n( count( $state['sites'] ) ) ) ) . ' ' . esc_html__( 'Last sweep finished:', 'axle-leftovers' ) . ' ' . Display::time( (string) $state['finished_gmt'] ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<span class="axle-muted">' . esc_html( sprintf( _n( 'Scanned %s site.', 'Scanned %s sites.', count( $state['sites'] ), 'axle-leftovers' ), number_format_i18n( count( $state['sites'] ) ) ) ) . ' ' . esc_html__( 'Last sweep finished:', 'axle-leftovers' ) . ' ' . wp_kses( Display::time( (string) $state['finished_gmt'] ), Display::allowed_html() ) . '</span>';
 		} else {
 			echo '<span class="axle-muted">' . esc_html__( 'No sweep yet.', 'axle-leftovers' ) . '</span>';
 		}
@@ -1295,7 +1295,7 @@ final class Page implements Service {
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $owners as $owner => $group ) {
-			echo '<tr data-owner="' . esc_attr( (string) $owner ) . '"><td><strong>' . esc_html( $group['name'] ) . '</strong> ' . Display::badge( $group['confidence'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Display.
+			echo '<tr data-owner="' . esc_attr( (string) $owner ) . '"><td><strong>' . esc_html( $group['name'] ) . '</strong> ' . wp_kses( Display::badge( $group['confidence'] ), Display::allowed_html() ) . '</td>';
 			echo '<td>';
 			echo '<details><summary>' . esc_html( number_format_i18n( count( $group['sites'] ) ) ) . '</summary><ul class="alo-sweep-sites">';
 			foreach ( $group['sites'] as $id => $site ) {

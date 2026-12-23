@@ -36,6 +36,34 @@ final class Display {
 	}
 
 	/**
+	 * The markup the helpers in this class and AxleUi::relative_time() may print,
+	 * for wp_kses() where they are echoed.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function allowed_html(): array {
+		$class = array( 'class' => true );
+
+		return array(
+			'span'    => $class,
+			'time'    => array(
+				'class'    => true,
+				'datetime' => true,
+				'title'    => true,
+			),
+			'div'     => $class,
+			'p'       => $class,
+			'ul'      => $class,
+			'li'      => $class,
+			'del'     => array(),
+			'ins'     => array(),
+			'details' => $class,
+			'summary' => array(),
+			'strong'  => array(),
+		);
+	}
+
+	/**
 	 * A GMT date as relative time, with the exact time on hover.
 	 *
 	 * @param string $gmt MySQL datetime in GMT.

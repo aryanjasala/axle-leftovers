@@ -25,6 +25,15 @@ defined( 'ABSPATH' ) || exit;
 final class Notices implements Service {
 
 	/**
+	 * The tags notice_html() prints, for wp_kses().
+	 */
+	private const NOTICE_HTML = array(
+		'div' => array( 'class' => true ),
+		'p'   => array(),
+		'a'   => array( 'href' => true ),
+	);
+
+	/**
 	 * The scanner.
 	 *
 	 * @var Scanner
@@ -83,7 +92,7 @@ final class Notices implements Service {
 			}
 			/* translators: 1: plugin name, 2: list such as "2 tables and 3 options". */
 			$text = sprintf( __( '%1$s is installed and the Leftovers trash holds what it left before: %2$s. It may have started from scratch.', 'axle-leftovers' ), $entry['name'], Display::count_list( $entry['counts'] ) );
-			echo '<div class="notice notice-warning alo-reinstall-notice" data-plugin="' . esc_attr( $entry['slug'] ) . '"><p>' . esc_html( $text ) . ' <a href="' . esc_url( Reinstall::screen_url( $entry['slug'] ) ) . '">' . esc_html__( 'Preview and restore', 'axle-leftovers' ) . '</a></p></div>';
+			echo '<div class="notice notice-warning is-dismissible alo-reinstall-notice" data-plugin="' . esc_attr( $entry['slug'] ) . '"><p>' . esc_html( $text ) . ' <a href="' . esc_url( Reinstall::screen_url( $entry['slug'] ) ) . '">' . esc_html__( 'Preview and restore', 'axle-leftovers' ) . '</a></p></div>';
 		}
 
 		foreach ( $this->reinstall->undoable( get_current_user_id() ) as $entry ) {
@@ -93,7 +102,7 @@ final class Notices implements Service {
 			}
 			/* translators: 1: plugin slug, 2: number of items. */
 			$text = sprintf( _n( 'Brought back %2$s item for %1$s.', 'Brought back %2$s items for %1$s.', count( (array) $entry['restored'] ), 'axle-leftovers' ), $entry['slug'], number_format_i18n( count( (array) $entry['restored'] ) ) );
-			echo '<div class="notice notice-success alo-restored-notice"><div class="alo-notice-body">' . esc_html( $text );
+			echo '<div class="notice notice-success is-dismissible alo-restored-notice"><div class="alo-notice-body">' . esc_html( $text );
 			echo ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="alo-inline-form">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( Page::ACTION ) . '"><input type="hidden" name="do" value="reinstall_undo">';
 			echo '<input type="hidden" name="id" value="' . esc_attr( (string) $entry['id'] ) . '"><input type="hidden" name="redirect" value="' . esc_url( self_admin_url( 'plugins.php' ) ) . '">';
@@ -197,7 +206,7 @@ final class Notices implements Service {
 		}
 
 		foreach ( $this->pending_messages() as $message ) {
-			echo self::notice_html( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in notice_html().
+			echo wp_kses( self::notice_html( $message ), self::NOTICE_HTML );
 		}
 	}
 
