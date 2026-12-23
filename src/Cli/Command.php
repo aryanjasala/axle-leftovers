@@ -159,7 +159,7 @@ final class Command {
 			);
 		}
 
-		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'type', 'name', 'owner', 'kind', 'confidence', 'rows', 'bytes', 'autoload', 'used_by' ) );
+		$this->print_list( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'type', 'name', 'owner', 'kind', 'confidence', 'rows', 'bytes', 'autoload', 'used_by' ) );
 	}
 
 	/**
@@ -768,7 +768,7 @@ final class Command {
 	 */
 	private function trash_list( array $assoc_args ): void {
 		$rows = array_map( array( Trash::class, 'public_row' ), $this->trash->rows( array( 'status' => 'trashed' ) ) );
-		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'batch', 'type', 'name', 'owner', 'bytes', 'trashed_gmt' ) );
+		$this->print_list( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'batch', 'type', 'name', 'owner', 'bytes', 'trashed_gmt' ) );
 	}
 
 	/**
@@ -961,6 +961,22 @@ final class Command {
 			default:
 				WP_CLI::error( 'Use download, status or delete.' );
 		}
+	}
+
+	/**
+	 * Prints rows that have an id. WP-CLI's own ids format joins the rows themselves, which prints "Array".
+	 *
+	 * @param string  $format Format.
+	 * @param array[] $rows   Rows.
+	 * @param array   $fields Columns.
+	 */
+	private function print_list( string $format, array $rows, array $fields ): void {
+		if ( 'ids' === $format ) {
+			WP_CLI::line( implode( ' ', array_column( $rows, 'id' ) ) );
+			return;
+		}
+
+		Utils\format_items( $format, $rows, $fields );
 	}
 
 	/**

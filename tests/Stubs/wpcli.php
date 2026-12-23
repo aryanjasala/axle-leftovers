@@ -22,6 +22,10 @@ namespace {
 				throw new \RuntimeException( 'Halt ' . (int) $code );
 			}
 
+			public static function line( $text = '' ) {
+				self::$lines[] = array( 'line', $text );
+			}
+
 			public static function success( $text ) {
 				self::$lines[] = array( 'success', $text );
 			}
