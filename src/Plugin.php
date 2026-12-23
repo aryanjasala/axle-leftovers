@@ -170,7 +170,7 @@ final class Plugin {
 			new Page( $this->scanner, $this->trash, $this->ledger, $this->recorder, $this->reinstall, $this->network ),
 			new Notices( $this->scanner, $this->trash, $this->reinstall ),
 			new Controller( $this->scanner, $this->trash, $this->reinstall ),
-			new Abilities( $this->scanner, $this->trash, null, $this->reinstall ),
+			new Abilities( $this->scanner, $this->trash, $this->reinstall ),
 			new SiteHealth( $this->scanner, $this->reinstall ),
 			new Privacy( $this->trash ),
 		);

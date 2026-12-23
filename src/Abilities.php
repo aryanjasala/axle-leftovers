@@ -12,12 +12,9 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers Leftovers' abilities on WordPress 6.9 and later. On older
- * WordPress nothing here runs.
- *
- * The trash-items and purge-trash abilities are destructive; restore-items and
- * rescan are not read-only, so Axle Read-Only Mode refuses them during a freeze. The
- * trash itself refuses too.
+ * Registers Leftovers' read-only abilities on WordPress 6.9 and later. On older
+ * WordPress nothing here runs. Everything that changes the site (trashing,
+ * restoring, purging, settings, lookups) stays on the screen, REST and WP-CLI.
  */
 final class Abilities implements Service {
 
@@ -38,13 +35,6 @@ final class Abilities implements Service {
 	private Trash $trash;
 
 	/**
-	 * The downloaded signature list.
-	 *
-	 * @var DatasetUpdater
-	 */
-	private DatasetUpdater $updater;
-
-	/**
 	 * The reinstall restore.
 	 *
 	 * @var Reinstall
@@ -54,15 +44,13 @@ final class Abilities implements Service {
 	/**
 	 * Sets up the abilities.
 	 *
-	 * @param Scanner             $scanner   Scanner.
-	 * @param Trash               $trash     Trash.
-	 * @param DatasetUpdater|null $updater   Downloaded list. Default: the stored one.
-	 * @param Reinstall|null      $reinstall Reinstall restore. Default: a new one.
+	 * @param Scanner        $scanner   Scanner.
+	 * @param Trash          $trash     Trash.
+	 * @param Reinstall|null $reinstall Reinstall restore. Default: a new one.
 	 */
-	public function __construct( Scanner $scanner, Trash $trash, ?DatasetUpdater $updater = null, ?Reinstall $reinstall = null ) {
+	public function __construct( Scanner $scanner, Trash $trash, ?Reinstall $reinstall = null ) {
 		$this->scanner   = $scanner;
 		$this->trash     = $trash;
-		$this->updater   = $updater ?? new DatasetUpdater();
 		$this->reinstall = $reinstall ?? new Reinstall( $trash, new Inventory() );
 	}
 
@@ -90,13 +78,13 @@ final class Abilities implements Service {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Axle Leftovers', 'axle-leftovers' ),
-				'description' => __( 'Find what deleted plugins and themes left behind, with evidence, and move it to a trash with undo.', 'axle-leftovers' ),
+				'description' => __( 'Read what deleted plugins and themes left behind, with evidence.', 'axle-leftovers' ),
 			)
 		);
 	}
 
 	/**
-	 * Registers the 16 abilities, from list-leftovers to delete-dataset.
+	 * Registers the six read-only abilities, from list-leftovers to get-settings.
 	 */
 	public function register_abilities(): void {
 		$permission = static function (): bool {
@@ -254,84 +242,6 @@ final class Abilities implements Service {
 			)
 		);
 
-		$this->ability(
-			'trash-items',
-			__( 'Move leftovers to the trash', 'axle-leftovers' ),
-			__( 'Exports, then moves the items to the trash as one batch. Refuses items in use, items active code references, and Guess or Unknown items unless each name is repeated in confirm_names. Posts of a post type and terms of a taxonomy always need their name repeated in confirm_names, and are refused until the type has gone unregistered for the observation period.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'items'         => array(
-						'type'     => 'array',
-						'minItems' => 1,
-						'items'    => array(
-							'type'                 => 'object',
-							'properties'           => array(
-								'type' => array(
-									'type' => 'string',
-									'enum' => $types,
-								),
-								'name' => array( 'type' => 'string' ),
-							),
-							'required'             => array( 'type', 'name' ),
-							'additionalProperties' => false,
-						),
-					),
-					'confirm_names' => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'string' ),
-					),
-				),
-				'required'             => array( 'items' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'batch' => array( 'type' => 'string' ),
-					'items' => $rows,
-				),
-			),
-			array( $this, 'trash_items' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
-			'restore-items',
-			__( 'Restore from the trash', 'axle-leftovers' ),
-			__( 'Puts a trashed batch, or single trashed items, back where they were.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'batch' => array( 'type' => 'string' ),
-					'items' => array(
-						'type'  => 'array',
-						'items' => array( 'type' => 'integer' ),
-					),
-				),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'restored' => $rows,
-					'failed'   => array( 'type' => 'array' ),
-				),
-			),
-			array( $this, 'restore_items' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => true,
-			)
-		);
-
 		$plan_schema = array(
 			'type'       => 'object',
 			'properties' => array(
@@ -356,168 +266,6 @@ final class Abilities implements Service {
 			$permission,
 			array(
 				'readonly'    => true,
-				'destructive' => false,
-				'idempotent'  => true,
-			)
-		);
-
-		$this->ability(
-			'restore-reinstall',
-			__( 'Bring back a reinstalled plugin\'s data', 'axle-leftovers' ),
-			__( 'Restores the trashed data of an installed plugin. `items` maps a trash item ID to `restore` (nothing is in the way) or `use_old` (the plugin wrote its own; its current data goes to the trash first). Items not listed are left alone. Returns an `undo` ID.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'plugin' => array( 'type' => 'string' ),
-					'items'  => array( 'type' => 'object' ),
-				),
-				'required'             => array( 'plugin', 'items' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'entry'  => array( 'type' => 'object' ),
-					'failed' => array( 'type' => 'array' ),
-				),
-			),
-			array( $this, 'restore_reinstall' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
-			'undo-reinstall',
-			__( 'Undo a reinstall restore', 'axle-leftovers' ),
-			__( 'Moves what a reinstall restore brought back into the trash again, and puts back what it replaced.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'id' => array( 'type' => 'string' ),
-				),
-				'required'             => array( 'id' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'entry'  => array( 'type' => 'object' ),
-					'failed' => array( 'type' => 'array' ),
-				),
-			),
-			array( $this, 'undo_reinstall' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => false,
-			)
-		);
-
-		$this->ability(
-			'purge-trash',
-			__( 'Empty the trash', 'axle-leftovers' ),
-			__( 'Deletes trashed items for good: all of them, one batch, or those trashed more than older_than days ago.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'older_than' => array(
-						'type'    => 'integer',
-						'minimum' => 0,
-					),
-					'batch'      => array( 'type' => 'string' ),
-				),
-				'additionalProperties' => false,
-				'default'              => array(),
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array( 'purged' => $rows ),
-			),
-			array( $this, 'purge_trash' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => true,
-			)
-		);
-
-		$this->ability(
-			'rescan',
-			__( 'Scan for leftovers', 'axle-leftovers' ),
-			__( 'Runs the scan for up to 20 seconds; WP-Cron finishes the rest. rescan_signatures reads every installed plugin\'s code again.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'rescan_signatures' => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
-				),
-				'additionalProperties' => false,
-				'default'              => array(),
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'finished' => array( 'type' => 'boolean' ),
-					'items'    => array( 'type' => 'integer' ),
-				),
-			),
-			array( $this, 'rescan' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => true,
-			)
-		);
-
-		$this->ability(
-			'lookup-item',
-			__( 'Look up an Unknown item online', 'axle-leftovers' ),
-			__( 'Searches the code of every WordPress.org plugin for the name of a listed leftover with no owner, through veloria.dev, and returns the plugins that name it. Needs the online lookup turned on in Settings. Sends only the item name. Results are cached and requests are spaced out.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'properties'           => array(
-					'type'    => array( 'type' => 'string' ),
-					'name'    => array( 'type' => 'string' ),
-					'refresh' => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
-				),
-				'required'             => array( 'type', 'name' ),
-				'additionalProperties' => false,
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'confidence' => array( 'type' => 'string' ),
-					'total'      => array( 'type' => 'integer' ),
-					'candidates' => array(
-						'type'  => 'array',
-						'items' => array(
-							'type'       => 'object',
-							'properties' => array(
-								'slug'     => array( 'type' => 'string' ),
-								'name'     => array( 'type' => 'string' ),
-								'installs' => array( 'type' => 'integer' ),
-								'url'      => array( 'type' => 'string' ),
-							),
-						),
-					),
-				),
-			),
-			array( $this, 'lookup_item' ),
-			$permission,
-			array(
-				'readonly'    => false,
 				'destructive' => false,
 				'idempotent'  => true,
 			)
@@ -568,72 +316,6 @@ final class Abilities implements Service {
 				'idempotent' => true,
 			)
 		);
-
-		$this->ability(
-			'update-settings',
-			__( 'Change the settings', 'axle-leftovers' ),
-			__( 'Changes the settings you pass and keeps the rest. Turning on online_lookup or remote_dataset allows the external services described in the readme. Safe to repeat.', 'axle-leftovers' ),
-			array_merge( $settings_schema, array( 'minProperties' => 1 ) ),
-			$settings_schema,
-			array( $this, 'update_settings' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => true,
-			)
-		);
-
-		$this->ability(
-			'download-dataset',
-			__( 'Download the full signature list', 'axle-leftovers' ),
-			__( 'Downloads the signatures of about 10,000 WordPress.org plugins from GitHub, checks the size, checksum and shape, and merges them with the bundled list. Needs the download turned on in Settings. Sends nothing from the site.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'additionalProperties' => false,
-				'default'              => array(),
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'built'       => array( 'type' => 'string' ),
-					'count'       => array( 'type' => 'integer' ),
-					'fetched_gmt' => array( 'type' => 'string' ),
-					'size'        => array( 'type' => 'integer' ),
-				),
-			),
-			array( $this, 'download_dataset' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => false,
-				'idempotent'  => true,
-			)
-		);
-
-		$this->ability(
-			'delete-dataset',
-			__( 'Delete the downloaded signature list', 'axle-leftovers' ),
-			__( 'Deletes the downloaded full signature list. The bundled list is used afterwards. Safe to repeat: with nothing downloaded it does nothing. Works with the download setting off.', 'axle-leftovers' ),
-			array(
-				'type'                 => 'object',
-				'additionalProperties' => false,
-				'default'              => array(),
-			),
-			array(
-				'type'       => 'object',
-				'properties' => array(
-					'deleted' => array( 'type' => 'boolean' ),
-				),
-			),
-			array( $this, 'delete_dataset' ),
-			$permission,
-			array(
-				'readonly'    => false,
-				'destructive' => true,
-				'idempotent'  => true,
-			)
-		);
 	}
 
 	/**
@@ -643,63 +325,6 @@ final class Abilities implements Service {
 	 */
 	public function get_settings(): array {
 		return Settings::all();
-	}
-
-	/**
-	 * Changes the settings that were passed.
-	 *
-	 * @param array $input Settings to change.
-	 * @return array The settings now.
-	 */
-	public function update_settings( $input ): array {
-		$settings = Settings::all();
-		foreach ( array_intersect_key( (array) $input, $settings ) as $key => $value ) {
-			$settings[ $key ] = is_bool( $settings[ $key ] ) ? (bool) $value : (int) $value;
-		}
-		Settings::save( $settings );
-
-		return Settings::all();
-	}
-
-	/**
-	 * Deletes the downloaded signature list.
-	 *
-	 * @return array{deleted: bool}
-	 */
-	public function delete_dataset(): array {
-		$had = null !== DatasetUpdater::meta();
-		$this->updater->remove();
-
-		return array( 'deleted' => $had );
-	}
-
-	/**
-	 * Looks an item up online.
-	 *
-	 * @param array $input type, name, refresh.
-	 * @return array|WP_Error
-	 */
-	public function lookup_item( $input ) {
-		$input  = (array) $input;
-		$result = ( new Lookup() )->for_item( $this->scanner, (string) ( $input['type'] ?? '' ), (string) ( $input['name'] ?? '' ), ! empty( $input['refresh'] ) );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-
-		return array(
-			'confidence' => (string) $result['result']['confidence'],
-			'total'      => (int) $result['result']['total'],
-			'candidates' => array_values( (array) $result['result']['candidates'] ),
-		);
-	}
-
-	/**
-	 * Downloads the full signature list.
-	 *
-	 * @return array|WP_Error
-	 */
-	public function download_dataset() {
-		return ( new DatasetUpdater() )->download();
 	}
 
 	/**
@@ -762,30 +387,6 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Runs the trash-items ability.
-	 *
-	 * @param array $input items, confirm_names.
-	 * @return array|WP_Error
-	 */
-	public function trash_items( $input ) {
-		$input = (array) $input;
-
-		return $this->trash->trash( (array) ( $input['items'] ?? array() ), array( 'confirm_names' => (array) ( $input['confirm_names'] ?? array() ) ) );
-	}
-
-	/**
-	 * Restores items.
-	 *
-	 * @param array $input batch, items.
-	 * @return array|WP_Error
-	 */
-	public function restore_items( $input ) {
-		$input = (array) $input;
-
-		return $this->trash->restore( (string) ( $input['batch'] ?? '' ), (array) ( $input['items'] ?? array() ) );
-	}
-
-	/**
 	 * Previews a reinstalled plugin's data, or lists the plugins that have some waiting.
 	 *
 	 * @param mixed $input plugin.
@@ -795,75 +396,6 @@ final class Abilities implements Service {
 		$slug = (string) ( ( (array) $input )['plugin'] ?? '' );
 
 		return '' === $slug ? array( 'plugins' => array_values( $this->reinstall->pending() ) ) : array( 'plan' => $this->reinstall->plan( $slug ) );
-	}
-
-	/**
-	 * Restores a reinstalled plugin's data.
-	 *
-	 * @param mixed $input plugin, items.
-	 * @return array|WP_Error
-	 */
-	public function restore_reinstall( $input ) {
-		$input  = (array) $input;
-		$picked = array();
-		foreach ( (array) ( $input['items'] ?? array() ) as $id => $choice ) {
-			$picked[ (int) $id ] = (string) $choice;
-		}
-		$result = $this->reinstall->restore( (string) ( $input['plugin'] ?? '' ), $picked, 'ability' );
-
-		return is_wp_error( $result ) ? $result : array(
-			'entry'  => Reinstall::public_entry( $result['entry'] ),
-			'failed' => $result['failed'],
-		);
-	}
-
-	/**
-	 * Undoes a reinstall restore.
-	 *
-	 * @param mixed $input id.
-	 * @return array|WP_Error
-	 */
-	public function undo_reinstall( $input ) {
-		$result = $this->reinstall->undo( (string) ( ( (array) $input )['id'] ?? '' ) );
-
-		return is_wp_error( $result ) ? $result : array(
-			'entry'  => Reinstall::public_entry( $result['entry'] ),
-			'failed' => $result['failed'],
-		);
-	}
-
-	/**
-	 * Purges the trash.
-	 *
-	 * @param array|null $input older_than, batch.
-	 * @return array|WP_Error
-	 */
-	public function purge_trash( $input = array() ) {
-		$input = (array) $input;
-		$args  = array( 'batch' => (string) ( $input['batch'] ?? '' ) );
-		if ( isset( $input['older_than'] ) ) {
-			$args['older_than'] = (int) $input['older_than'];
-		}
-		$result = $this->trash->purge( $args );
-
-		return is_wp_error( $result ) ? $result : array( 'purged' => $result );
-	}
-
-	/**
-	 * Scans.
-	 *
-	 * @param array|null $input rescan_signatures.
-	 * @return array
-	 */
-	public function rescan( $input = array() ): array {
-		$input = (array) $input;
-		$this->scanner->start( ! empty( $input['rescan_signatures'] ) );
-		$done = $this->scanner->step( 20.0 );
-
-		return array(
-			'finished' => $done,
-			'items'    => count( $this->scanner->items() ),
-		);
 	}
 
 	/**

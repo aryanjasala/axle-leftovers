@@ -147,7 +147,7 @@ test.describe( 'A reinstalled plugin gets its data back', () => {
 		wp( 'option', 'delete', 'axle_leftovers_settings' );
 	} );
 
-	test( 'REST and abilities preview, restore and undo, for administrators only', async ( { rest } ) => {
+	test( 'REST previews, restores and undoes, for administrators only', async ( { rest } ) => {
 		reinstallSetup();
 		const list = await rest( 'GET', '/axle-leftovers/v1/reinstall' );
 		expect( list.status ).toBe( 200 );

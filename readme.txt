@@ -75,7 +75,7 @@ On multisite, each site lists its own leftovers. Network options, user meta and 
 
 = For developers =
 
-Every default, list, limit and message has a filter, and every scan, trash, restore and purge fires an action, so an activity log can record each one. `AryanX\Axle\Leftovers\owner_of( $type, $name )` tells other plugins who owns an item. Abilities for AI agents on WordPress 6.9 and later. The full list is in [the reference](https://github.com/aryanjasala/axle-leftovers/blob/main/docs/REFERENCE.md).
+Every default, list, limit and message has a filter, and every scan, trash, restore and purge fires an action, so an activity log can record each one. `AryanX\Axle\Leftovers\owner_of( $type, $name )` tells other plugins who owns an item. Read-only abilities for AI agents on WordPress 6.9 and later. The full list is in [the reference](https://github.com/aryanjasala/axle-leftovers/blob/main/docs/REFERENCE.md).
 
 = Privacy =
 
@@ -155,7 +155,7 @@ What it is: Veloria, a code search of every plugin on WordPress.org (veloria.dev
 
 What is sent: one search with the name of the Unknown item you chose (a table without its prefix, an option name, a cron hook and so on), as an escaped text pattern, marked as a private search. Your server's IP address and user agent go with it, as with any web request. Nothing else from your site is sent.
 
-When: only when you click Look it up, run `wp axle-leftovers lookup`, or call the `axle-leftovers/lookup-item` ability. At most one lookup every 30 seconds, and every result is cached for 30 days. The service allows 10 requests a minute.
+When: only when you click Look it up or run `wp axle-leftovers lookup`. At most one lookup every 30 seconds, and every result is cached for 30 days. The service allows 10 requests a minute.
 
 What the service keeps: the search and its results, and server logs with IP address, path and time for a limited period.
 
@@ -170,7 +170,7 @@ What it is: a file of the names and prefixes used by the top 10,000 plugins on W
 
 What is sent: nothing from your site. Your server asks for `signatures.json.gz` and `signatures.json.gz.sha256` from raw.githubusercontent.com, so GitHub sees your server's IP address and user agent.
 
-When: only when you click Download the full list, run `wp axle-leftovers dataset download`, or call the `axle-leftovers/download-dataset` ability. The file has a size limit, has to match its published checksum, and has to have the right shape, or it is discarded. It is stored in `wp-content/uploads/axle-leftovers/dataset` and merged with the bundled list. Delete it any time with Delete downloaded list in Settings, `wp axle-leftovers dataset delete` or the `axle-leftovers/delete-dataset` ability. A list you downloaded stays in use if you turn the setting off, until you delete it.
+When: only when you click Download the full list or run `wp axle-leftovers dataset download`. The file has a size limit, has to match its published checksum, and has to have the right shape, or it is discarded. It is stored in `wp-content/uploads/axle-leftovers/dataset` and merged with the bundled list. Delete it any time with Delete downloaded list in Settings, or `wp axle-leftovers dataset delete`. A list you downloaded stays in use if you turn the setting off, until you delete it.
 
 Terms: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
 Privacy: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
