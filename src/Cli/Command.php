@@ -159,7 +159,7 @@ final class Command {
 			);
 		}
 
-		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'type', 'name', 'owner', 'kind', 'confidence', 'rows', 'bytes', 'autoload', 'used_by' ) );
+		$this->print_list( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'type', 'name', 'owner', 'kind', 'confidence', 'rows', 'bytes', 'autoload', 'used_by' ) );
 	}
 
 	/**
@@ -266,6 +266,10 @@ final class Command {
 
 		$report = Observer::report();
 		Utils\format_items( $format, $report['kinds'], array( 'kind', 'required', 'first', 'last', 'watched_days' ) );
+		// A script reading csv, json or yaml gets the list alone on standard output.
+		if ( 'table' !== $format ) {
+			return;
+		}
 		WP_CLI::log( sprintf( 'Watching since %s. Period: %d days. %d post types and %d taxonomies seen.', '' !== $report['since'] ? $report['since'] . ' UTC' : 'now', $report['days'], $report['post_types'], $report['taxonomies'] ) );
 		WP_CLI::log( '' !== $report['ready'] ? sprintf( 'The first unregistered type can be listed after %s UTC.', $report['ready'] ) : 'Every watched kind of request has been seen for the whole period.' );
 	}
@@ -411,8 +415,11 @@ final class Command {
 		}
 
 		$preview = ( new Deletion( $this->scanner, $this->trash, $this->ledger, new Inventory() ) )->preview( $file );
-		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $preview['items'], array( 'type', 'name' ) );
-		WP_CLI::log( sprintf( '%d items, %s.', $preview['total'], size_format( $preview['bytes'] ) ) );
+		$format  = (string) ( $assoc_args['format'] ?? 'table' );
+		Utils\format_items( $format, $preview['items'], array( 'type', 'name' ) );
+		if ( 'table' === $format ) {
+			WP_CLI::log( sprintf( '%d items, %s.', $preview['total'], size_format( $preview['bytes'] ) ) );
+		}
 	}
 
 	/**
@@ -752,7 +759,7 @@ final class Command {
 	 */
 	private function trash_list( array $assoc_args ): void {
 		$rows = array_map( array( Trash::class, 'public_row' ), $this->trash->rows( array( 'status' => 'trashed' ) ) );
-		Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'batch', 'type', 'name', 'owner', 'bytes', 'trashed_gmt' ) );
+		$this->print_list( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'id', 'batch', 'type', 'name', 'owner', 'bytes', 'trashed_gmt' ) );
 	}
 
 	/**
@@ -945,6 +952,22 @@ final class Command {
 			default:
 				WP_CLI::error( 'Use download, status or delete.' );
 		}
+	}
+
+	/**
+	 * Prints rows that have an id. WP-CLI's own ids format joins the rows themselves, which prints "Array".
+	 *
+	 * @param string  $format Format.
+	 * @param array[] $rows   Rows.
+	 * @param array   $fields Columns.
+	 */
+	private function print_list( string $format, array $rows, array $fields ): void {
+		if ( 'ids' === $format ) {
+			WP_CLI::line( implode( ' ', array_column( $rows, 'id' ) ) );
+			return;
+		}
+
+		Utils\format_items( $format, $rows, $fields );
 	}
 
 	/**
