@@ -91,6 +91,11 @@ final class Observer implements Service {
 	 * @param int|null $now Time, for tests.
 	 */
 	public function record( $now = null ): void {
+		// Uninstalled earlier in this request: the data, and maybe the files, are gone.
+		if ( defined( 'AXLE_LEFTOVERS_UNINSTALLED' ) ) {
+			return;
+		}
+
 		if ( ( function_exists( 'wp_installing' ) && wp_installing() ) || ! did_action( 'init' ) ) {
 			return;
 		}
