@@ -4,7 +4,7 @@ Tags: cleanup, database, orphan tables, uninstall, options
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -182,6 +182,10 @@ Filters: `axle_leftovers_dataset_url` changes the address (the checksum file mus
 The bundled list in `data/signatures.json` is built at release time from public WordPress.org plugin zips by `bin/build-signatures.php`, and needs no call.
 
 == Changelog ==
+
+= 1.3.1 =
+* Fix: stop writing once uninstall has run
+* Fix: drop a deleted site's tables on multisite
 
 = 1.3.0 =
 * New: preview and trash a deleted plugin's data across a network
