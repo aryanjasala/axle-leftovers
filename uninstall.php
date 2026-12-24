@@ -10,6 +10,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
+// WP-CLI can uninstall while the plugin is still loaded: nothing may write after this.
+defined( 'AXLE_LEFTOVERS_UNINSTALLED' ) || define( 'AXLE_LEFTOVERS_UNINSTALLED', true );
+
 require_once __DIR__ . '/axle-leftovers.php';
 
 /**
